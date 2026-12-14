@@ -4,15 +4,16 @@
 
 ## 一、项目速览
 
-| 项       | 值                                                                      |
-| -------- | ----------------------------------------------------------------------- |
+| 项       | 值                                                                     |
+| -------- | ---------------------------------------------------------------------- |
 | 目标     | 四驱电磁循迹小车，跑 PVC 赛道（含圆环、坡道、直角弯）                   |
-| 主控     | NXP RT1064DVL6A（Cortex-M7 @ 600 MHz，逐飞核心板）                      |
-| 库       | 逐飞开源库 **V3.11.0** + NXP SDK 2.12（`RT1064/libraries`，**勿修改**） |
+| 主控     | STM32H750VBT6 核心板（鹿小班 LXB750VB-P1，480 MHz，128 KB Flash / 1 MB RAM）  |
+| 库       | STM32CubeH7 HAL V1.13.1，CubeMX 6.17 生成工程                           |
 | 驱动     | TB6612 四路版（2 片 TB6612FNG，每路 1.2A 连续 / 3.2A 峰值）             |
 | 电机     | WHEELTEC MG513 12V 4W 1:30 + GMR 500 ppr 编码器 ×4，85mm 轮             |
+| 外设     | IMU963RA（SPI2）、逐飞 IPS200PRO 2.0 寸协议屏（SPI4）、五向按键、单路串口 |
 | 速度基线 | 空载 366 rpm ≈ 1.63 m/s；额定 293 rpm ≈ 1.30 m/s；车重目标 ≤ 1.5 kg     |
-| 当前状态 | 规划阶段（v0.2），代码未开始，工程为逐飞裸模板                          |
+| 当前状态 | 工程骨架已建（480 MHz + Cache + SWD + 4 KB 栈），外设待配置             |
 
 **单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `方案规划.md` 为准；电磁检测硬件（线圈、调理电路、接口约定、调试验收）以 `电磁检测方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
@@ -21,80 +22,82 @@
 ```text
 方案规划.md                 # 总体方案（权威文档）
 电磁检测方案.md             # 电磁专项（面向硬件）：线圈/调理电路/接口/调试
-RT1064/                    # 开发工程
-├── libraries/             # 逐飞库 V3.11.0 + SDK（勿改）
-└── project/
-    ├── code/              # 用户代码，平铺放这里（参考工程习惯）
-    ├── user/src|inc/      # main.c / isr.c（注意：GBK 编码）
-    └── mdk/               # Keil 工程 rt1064.uvprojx
-龙哥开源/                   # 课程参考实现（G431 方案），已 gitignore，不入库
+four-wheel-drive_electromagnetic_car/   # CubeMX 工程
+├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
+├── Core/Src|Inc/           # 生成代码 + 用户模块（bsp_*.c、ctrl_*.c）
+├── Drivers/                # HAL 库（勿改）
+└── MDK-ARM/                # Keil 工程 four-wheel-drive_electromagnetic_car.uvprojx
+龙哥开源/                   # 课程参考实现（G431 + HAL），已 gitignore，不入库
 ```
-
-外部参考工程（不在本仓库）：`D:\project\NXP\ysu-znc-21-smarteyes` —— 燕大智能车国二工程，RT1064 + 逐飞库 V3.9.2，四轮底盘，引脚分配与编码器/电机实现可直接参考。
 
 ## 三、构建与烧录
 
-| 项       | 值                                                                        |
-| -------- | ------------------------------------------------------------------------- |
-| IDE      | Keil MDK 5.33+，工程 `RT1064/project/mdk/rt1064.uvprojx`                  |
-| 目标     | `nor_sdram_zf_dtcm`                                                       |
-| 输出     | `rt1064`（hex/axf）                                                       |
-| 烧录     | DAP-Link / J-Link；下载算法配置在 `mdk/ini/evkmimxrt1064_flexspi_nor.ini` |
-| 新增文件 | 放入 `project/code/`，**并在 Keil 工程树中手动添加**，否则不参与编译      |
+| 项       | 值                                                                                |
+| -------- | --------------------------------------------------------------------------------- |
+| 配置     | STM32CubeMX 6.17 打开 `.ioc`，改动后 GENERATE CODE                                 |
+| IDE      | Keil MDK 5.33+，工程 `MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx`        |
+| 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
+| 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
+| 新增文件 | 放 `Core/Src`、`Core/Inc`，**并在 Keil 工程树中手动添加**，否则不参与编译           |
 
-无命令行构建方式。
+**CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
 
 ## 四、引脚分配（改代码前必读）
 
-权威定义见 `方案规划.md` 3.3 节，此处为速查：
+权威定义见 `方案规划.md` 3.3 节（已按 DS12556 数据手册核对），此处为速查：
 
-| 功能                                  | 引脚                                |
-| ------------------------------------- | ----------------------------------- |
-| 编码器 FL/FR/BL/BR（QTIMER 正交解码） | C0/C1、C2/C24、C3/C25、B18/B19      |
-| 电机 PWM ×4（eFlexPWM，17 kHz）       | D12、D14、D0、D2                    |
-| 电机方向 ×8（AIN1/AIN2）              | D13/D4、D15/D5、D1/D6、D3/D7        |
-| 电磁 ADC ×4                           | B14、B15、B16、B17                  |
-| IMU（SPI）                            | C23(CK)/C22(MOSI)/C21(MISO)/C20(CS) |
-| 调试串口 LPUART1                      | B12(TX)/B13(RX)                     |
-| 无线串口 LPUART8                      | D16(TX)/D17(RX)                     |
+| 功能 | 引脚 |
+| --- | --- |
+| 编码器 FL（TIM5） | PA0/PA1 |
+| 编码器 FR（TIM3） | PA6/PA7 |
+| 编码器 BL（TIM4） | PD12/PD13 |
+| 编码器 BR（TIM8） | PC6/PC7 |
+| 电机 PWM ×4（TIM1，17 kHz） | PE9/PE11/PE13/PE14 |
+| 电机方向 ×8 | PD3–PD10 |
+| 电磁 ADC ×4（ADC1） | PA2/PA3/PA4/PA5（INP14/15/18/19） |
+| IMU（SPI2，IMU963RA） | PB12(CS)/PB13(SCK)/PB14(MISO)/PB15(MOSI) |
+| 调试串口 USART1（唯一，走核心板烧录口） | PA9(TX)/PA10(RX) |
+| STBY | PD11（两片 TB6612 并联） |
+| 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
+| IPS200PRO 屏（SPI3 只发送，30 MHz） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)，INT 不接 |
+| 1 kHz 时基 | TIM6（内部） |
 
-- TB6612 接法：每电机 1 路 PWM（PWMA 调速）+ 2 路 GPIO（AIN1/AIN2 定方向）；STBY 拉高
-- 编码器供电 3.3V（编码器输出上拉随 VCC，直连 MCU IO 无需电平转换）
-- B18/B19 被编码器占用后，ADC 只剩 B14–B17 四路，扩展时不可再动
+- 核心板：鹿小班 LXB750VB-P1，板载 8 针烧录口（5V/GND/DIO/CLK/3V3/RST/TXD/RXD），XTARK 无线 DAP 直插；底板不引烧录/串口
+- TB6612 接法：每电机 1 路 PWM + 2 路 GPIO（AIN1/AIN2）；STBY 并联到 PD11 拉高
+- 编码器 3.3V 供电，直连 MCU IO；输入建议开内部上拉（PA7 仅 3.3V 耐受，必须 3.3V 供电）
+- PA13/PA14 走核心板 SWD 烧录口，不可占用；PA9/PA10 被烧录口串口占用，底板不可他用
 
-## 五、逐飞库关键 API（V3.11.0）
+## 五、HAL 关键接口与工程约定
 
-函数签名以 `RT1064/libraries/zf_driver/*.h` 为准，常用入口：
+- 编码器：`HAL_TIM_Encoder_Start(&htim, TIM_CHANNEL_ALL)`；`__HAL_TIM_GET_COUNTER(&htim)` 读计数
+- PWM：`HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_x)`；`__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_x, ccr)`
+- ADC：`HAL_ADC_Start_DMA` / `HAL_ADC_Start`；上电先 `HAL_ADCEx_Calibration_Start`
+- 串口：`HAL_UART_Transmit` / `HAL_UART_Receive_IT` / DMA
+- 时基：HAL 用 SysTick；控制周期用 TIM6 中断
+- 中断回调统一在用户模块实现（`HAL_TIM_PeriodElapsedCallback` 等），`stm32h7xx_it.c` 保持生成状态
 
-- 编码器：`encoder_quad_init(ENCODER, A_PIN, B_PIN)`；`encoder_get_count(ENCODER)` —— **增量读取、读后清零**，无需处理 16 位回绕
-- PWM：`pwm_init(PWMx_MODULEx_CHx_Dxx, freq, duty)`；`pwm_set_duty(pin, duty)` —— duty 范围 0–10000
-- GPIO：`gpio_init(...)`、`gpio_set_level(...)`
-- ADC：`adc_init(...)`、`adc_convert(...)`
-- 串口：`uart_init(UART_n, baud, rx_pin, tx_pin)`、`uart_write_buffer`
-- 调试：`debug_init()` + `printf` 重定向
-- IMU：`icm20602_init()` 或 `imu963ra_init()`（按实物选）
+## 六、编码与工程陷阱（H7 专属）
 
-引脚宏风格：`PWM1_MODULE0_CHA_D12`、`QTIMER1_ENCODER1_CH1_C0` 这类库枚举，**禁止写裸寄存器地址**。
+1. **DMA 不能访问 DTCM**（0x20000000 区域）：ADC/串口 DMA 缓冲必须放 AXI SRAM（0x24000000）或 D2 域 SRAM，不能用栈上数组。
+2. **D-Cache 一致性**：D-Cache 已启用，DMA 读写缓冲需做 cache 维护（`SCB_CleanInvalidateDCache_by_Addr`）或用 MPU 配 non-cacheable 区域。
+3. **ADC 时钟上限**：16 位模式 ADC 内核时钟 ≤50 MHz，配 ADC 时在 CubeMX 时钟树把 PLL2P 分频到 ≤50 MHz。
+4. **TIM1/TIM8 的 PWM 输出受 MOE 门控**：HAL 的 `HAL_TIM_PWM_Start` 会置位；若改互补/刹车配置需显式核对。
+5. **CubeMX 重新生成会重置 Keil 工程选项**（MicroLIB、调试器、优化等级），每次生成后检查。
+6. **128 KB Flash 预算**：-Os、MicroLIB、避免 newlib 浮点 printf；大块数据放外部 QSPI。
+7. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见全局 CLAUDE.md 的 C 嵌入式规范）。
+8. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
 
-## 六、编码与工程陷阱
+## 七、待确认项
 
-1. **GBK 编码文件**：`project/user/src/main.c`、`isr.c`、逐飞库源文件、`libraries/doc/version.txt` 均为 GBK。Edit/Write 工具拒绝非 UTF-8 文件——修改时先用 PowerShell 转码或新建 UTF-8 文件再处理，不要强行覆盖原文件。
-2. **库版本差异**：本工程 V3.11.0，参考工程 V3.9.2。API 兼容，但新增设备（IMU660RC 等）与文件行号不同，抄代码时以本库头文件为准。
-3. **控制周期**：规划为 1 kHz 速度环（参考工程用 PIT 5 ms 中断 + 5 ms 周期），中断路由集中在 `user/src/isr.c`。
-4. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见全局 CLAUDE.md 的 C 嵌入式规范）。
-5. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
-
-## 七、待确认项（妨碍开工）
-
-1. 课程是否限定主控芯片（RT1064 vs 回退 G431，见 `方案规划.md` 3.4）
-2. 编码器版本（GMR 500 ppr 推荐 / 霍尔 13 ppr）
-3. IMU 具体型号（ICM20602 / IMU963RA / ICM42688）
-4. 电池形态与容量（3S 锂电 / 12V 电源）
-5. 电磁线圈来源（自绕 / 成品电感）
+1. 编码器版本（GMR 500 ppr 推荐 / 霍尔 13 ppr）
+2. IMU 具体型号（ICM20602 / IMU963RA / ICM42688）
+3. 电池形态与容量（3S 锂电 / 12V 电源）
+4. 电磁线圈来源（自绕 / 成品电感）
 
 ## 参考
 
 - 总体方案：`方案规划.md`
-- 参考工程：`D:\project\NXP\ysu-znc-21-smarteyes`（引脚表见其 `CLAUDE.md` 第十一节）
-- 逐飞库文档：`RT1064/libraries/doc`；推荐引脚：`RT1064/project/RT1064智能车推荐引脚分配.txt`
-- 课程参考实现：`龙哥开源/测控二级项目/报告/测控二级项目.pdf`（G431 + EG2132 方案）
+- 数据手册：STM32H750xB DS12556 Rev 8（引脚复用、ADC 通道、电气特性）
+- HAL 固件：STM32CubeH7 V1.13.1（`Drivers/STM32H7xx_HAL_Driver`）
+- 课程参考实现：`龙哥开源/测控二级项目/报告/测控二级项目.pdf`（G431 + EG2132 + HAL）
+- 逐飞驱动移植参考（只读，GBK 编码，勿直接复制文件）：`D:\project\NXP\RT1064_Library-master\SeekFree_RT1064_Opensource_Library\libraries\zf_device\` 的 `zf_device_imu963ra.[ch]` 与 `zf_device_ips200pro.[ch]`
