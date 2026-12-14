@@ -11,7 +11,7 @@
 | 库       | STM32CubeH7 HAL V1.13.1，CubeMX 6.17 生成工程                           |
 | 驱动     | TB6612 四路版（2 片 TB6612FNG，每路 1.2A 连续 / 3.2A 峰值）             |
 | 电机     | WHEELTEC MG513 12V 4W 1:30 + GMR 500 ppr 编码器 ×4，85mm 轮             |
-| 外设     | IMU963RA（SPI2）、逐飞 IPS200PRO 2.0 寸协议屏（SPI4）、五向按键、单路串口 |
+| 外设     | IMU963RA（SPI2）、逐飞 IPS200PRO 2.0 寸协议屏（SPI3）、五向按键、USART1 调试串口 |
 | 速度基线 | 空载 366 rpm ≈ 1.63 m/s；额定 293 rpm ≈ 1.30 m/s；车重目标 ≤ 1.5 kg     |
 | 当前状态 | 工程骨架已建（480 MHz + Cache + SWD + 4 KB 栈），外设待配置             |
 
@@ -22,6 +22,9 @@
 ```text
 方案规划.md                 # 总体方案（权威文档）
 电磁检测方案.md             # 电磁专项（面向硬件）：线圈/调理电路/接口/调试
+底板设计方案.md             # 底板画板规范：引脚总表/电源树/模块接口/评审清单
+CubeMX配置方案.md           # CubeMX 逐外设配置参数与检查结果
+图片/                       # 模块接口截图（TB6612 / IPS200PRO / IMU963RA）
 four-wheel-drive_electromagnetic_car/   # CubeMX 工程
 ├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
 ├── Core/Src|Inc/           # 生成代码 + 用户模块（bsp_*.c、ctrl_*.c）
@@ -59,7 +62,7 @@ four-wheel-drive_electromagnetic_car/   # CubeMX 工程
 | 调试串口 USART1（唯一，走核心板烧录口） | PA9(TX)/PA10(RX) |
 | STBY | PD11（两片 TB6612 并联） |
 | 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
-| IPS200PRO 屏（SPI3 只发送，30 MHz） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)，INT 不接 |
+| IPS200PRO 屏（SPI3 只发送，30 MHz） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)/PB4(INT 输入上拉) |
 | 1 kHz 时基 | TIM6（内部） |
 
 - 核心板：鹿小班 LXB750VB-P1，板载 8 针烧录口（5V/GND/DIO/CLK/3V3/RST/TXD/RXD），XTARK 无线 DAP 直插；底板不引烧录/串口
