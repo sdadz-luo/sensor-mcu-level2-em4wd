@@ -1,0 +1,54 @@
+# ===== 编译产物（Keil MDK / ARMCC）=====
+*.o
+*.d
+*.obj
+*.axf
+*.elf
+*.hex
+*.bin
+*.map
+*.lnp
+*.dep
+*.crf
+*.htm
+*.lst
+*.tra
+*.__i
+*.iex
+*.rpt
+*.plg
+*.scvd
+*.bak
+*.ddk
+*.edk
+*.tmp
+*.omf
+
+# ===== Keil 构建输出 =====
+project/mdk/Objects/
+project/mdk/Listings/
+project/mdk/DebugConfig/
+*.uvgui*
+JLinkLog.txt
+JLinkSettings.ini
+
+# ===== IDE / 工具缓存 =====
+.vscode/
+.cache/
+compile_commands.json
+
+# ===== 系统与编辑器 =====
+Thumbs.db
+.DS_Store
+*~
+*.swp
+*.swo
+
+# ===== 日志 =====
+*.log
+
+# ===== 过程文件（CLAUDE.md 约定的中间产物目录）=====
+.tmp/
+
+# ===== 参考资料（外部资料，含 CAD/PDF 大文件，不入库）=====
+龙哥开源/
