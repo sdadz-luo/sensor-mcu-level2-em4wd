@@ -20,7 +20,8 @@
 - 目标：补齐缺失模块并拆分 SPI / 已完成：新增 `isr`、`uart`、`key`、`app_params`、`ctrl_speed`、`ctrl_steer`；原 `spi` 拆为 `imu963ra` 与 `ips200pro`；`headline.h` 改 include CubeMX 生成 `spi.h` 及各模块头；共 31 文件，armclang 语法检查通过；规划/CLAUDE/README 软件目录同步为 `code/` 模块布局 / 剩余：Keil 挂载与模块实现
 - 目标：精简模块划分 / 已完成：`ctrl_speed` 与 `ctrl_steer` 合并为 `ctrl.c/.h`；`menu` 改为 `screen.c/.h`（屏幕显示，非仅菜单）；`headline.h`、文档与计划同步；共 29 文件，armclang 语法检查通过 / 剩余：Keil 挂载与模块实现
 - 目标：将 `code/` 挂入 Keil 工程并验证编译 / 已完成：Keil 工程新增 `code` 组（29 文件）、IncludePath 末尾追加 `..\code`；2026-12-16 23:52 重建全部源码 0 Error / 0 Warning（Code=44150 B）；uvprojx/uvoptx 同步更新；文档与计划同步 / 剩余：`main.c` 接入 app 入口与各模块实现
+- 目标：修复 VS Code clangd 误报 / 已完成：用 `keil-clangd-setup` 按 uvprojx 生成 `.clangd` 与 `compile_flags.txt`（含 `code` 路径、3 宏、ARM GCC newlib），`clangd --check` 通过（STATUS=GENERATED+VERIFIED）；文档与计划同步 / 剩余：`main.c` 接入 app 入口与各模块实现
 
 ## 当前阶段复述
 
-- 目标：完成 CubeMX 配置、文档同步、目录整理并建立完整代码框架 / 已完成：配置、代码生成、编译通过、文档同步与重组、git 提交、`code/` 14 模块骨架（29 文件）并挂入 Keil 编译通过 / 剩余：`main.c` 接入 app 入口与模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测
+- 目标：完成 CubeMX 配置、文档同步、目录整理并建立完整代码框架 / 已完成：配置、代码生成、编译通过、文档同步与重组、git 提交、`code/` 14 模块骨架（29 文件）挂入 Keil 编译通过、clangd 配置生成与验证 / 剩余：`main.c` 接入 app 入口与模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测

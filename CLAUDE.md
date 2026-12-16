@@ -32,6 +32,7 @@ docs/                                      # 项目文档
 └── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA）
 four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 ├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
+├── .clangd / compile_flags.txt   # VS Code clangd 配置（由 uvprojx 经 keil-clangd-setup 生成，勿删）
 ├── Core/Src|Inc/           # CubeMX 生成代码（保持生成状态）
 ├── code/                   # 用户模块（headline.h 聚合；app/isr/imu963ra/ips200pro/motor/encoder/em_track/pid/ctrl/app_params/key/screen/uart/vofa）
 ├── Drivers/                # HAL 库（勿改）
@@ -45,6 +46,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | -------- | --------------------------------------------------------------------------------- |
 | 配置     | STM32CubeMX 6.17 打开 `.ioc`，改动后 GENERATE CODE                                 |
 | IDE      | Keil MDK 5.33+，工程 `MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx`        |
+| 编辑器   | VS Code + clangd：使用工程根 `.clangd`、`compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径） |
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
 | 体积     | 2026-12-16 构建：Code=44150 B、RO=754 B、RW=16 B、ZI=5080 B（Flash ≈43.9 KB / 128 KB = 34%） |

@@ -46,3 +46,4 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程（Core 生成代码 /
 - 编码器必须 3.3 V 供电（PA7 仅 3.3 V 耐受）；
 - 屏 INT 不接、PB4 未分配；驱动移植时不等待 INT，到货实测确认（见 `docs/软件配置方案.md` 第 8 节）；蜂鸣器本版不配置（PE8 预留）；
 - 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测；改 CubeMX 配置后重新生成并在 Keil 复查工程选项与编译结果。
+- VS Code + clangd：工程根已生成 `.clangd` 与 `compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径）；改宏或 include 路径后重跑 `keil-clangd-setup`，诊断未刷新时执行 `clangd: Restart language server`。

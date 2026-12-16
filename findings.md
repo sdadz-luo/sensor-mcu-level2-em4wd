@@ -35,6 +35,10 @@
 - 模块缺口评估结论（2026-12-16，用户确认补齐）：已补 `isr`（中断回调集中）、`uart`（USART1 驱动/printf 重定向）、`key`（五向按键扫描）、`ctrl_speed` / `ctrl_steer` / `app_params`（控制环与参数集中，后两控制环合并为 `ctrl`）；SPI 拆分为 `imu963ra` 与 `ips200pro`；`menu` 改为 `screen`。
 - PWM 频率讨论（2026-12-16）：当前 17 kHz（TIM1 240 MHz / 14118 ≈ 17.0 kHz，ARR=14117）。17 kHz 为智能车电磁组避开 20 kHz 信号的经验/惯例值，不是唯一推导；15 kHz 同样可行（距 20 kHz 基波 5 kHz，30/45 kHz 谐波不落 20 kHz 带）；10 kHz 不推荐（二次谐波 = 20 kHz，占空比非 50% 时存在）；20 kHz 禁止（基波与赛道信号同频）。决定保持 17 kHz 不改。来源：项目方案文档 + 频域分析（本会话）。
 
+## 工具链与编辑器
+
+- VS Code clangd 报 `Call to undeclared function 'MX_*_Init'`（2026-12-17）：工程缺少 `.clangd` / `compile_flags.txt`，clangd 无 include 路径与宏（`USE_HAL_DRIVER`、`STM32H750xx`），头文件声明未解析，C99 隐式函数声明报错。用 `keil-clangd-setup` 的 `parse_uvprojx.py` 按 uvprojx 生成 `four-wheel-drive_electromagnetic_car/.clangd` 与 `compile_flags.txt`（Cortex-M7 + fpv5-d16 hard-float、3 个宏、6 条 include 路径含 `code`、ARM GCC newlib），`clangd --check` 验证 `main.c` / HAL ADC / `code/app.c` 0 配置与诊断错误（`STATUS=GENERATED+VERIFIED`）。`.clangd` 相对 `-I` 按源文件目录解析，子目录文件依赖 `compile_flags.txt`；两文件勿删，改 uvprojx 后重跑脚本。来源：keil-clangd-setup 脚本执行输出（2026-12-17）。
+
 ## 文档口径
 
 - 2026-12-16 用户要求：项目文档不留历史（不写检查过程、旧值、已解决条目、勘误叙述）；只写当前有效配置与结论。过程记录进 `progress.md` 与 git 历史。
