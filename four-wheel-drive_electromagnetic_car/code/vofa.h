@@ -1,0 +1,22 @@
+#ifndef VOFA_H
+#define VOFA_H
+
+/**
+  * @file    vofa.h
+  * @brief   VOFA+ JustFloat 协议组帧与调试波形发送（USART1，115200）
+  * @author  sdadz-luo
+  */
+
+#include <stdint.h>
+
+/* JustFloat 帧长 = 通道数×4B + 4B 帧尾，供调用方预留缓冲 */
+#define VOFA_FRAME_LEN(ch_count) ((uint16_t)(ch_count) * 4U + 4U)
+
+/* 组帧：count 路 float 小端写入 out（容量须 ≥ VOFA_FRAME_LEN(count)），
+   帧尾 0x00 0x00 0x80 0x7F，返回帧长；只做字节转换，不碰 IO */
+uint16_t vofa_pack_frame(const float *channels, uint8_t count, uint8_t *out);
+
+/* 组帧并经 USART1 发送 */
+void vofa_send(const float *channels, uint8_t count);
+
+#endif /* VOFA_H */
