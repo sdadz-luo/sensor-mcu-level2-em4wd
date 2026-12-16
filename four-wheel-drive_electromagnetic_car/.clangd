@@ -1,0 +1,38 @@
+CompileFlags:
+  Add:
+    # Target: STM32H750VBTx (cortex-m7)
+    - '-target'
+    - 'arm-none-eabi'
+    - '-mcpu=cortex-m7'
+    - '-mthumb'
+    - '-mfpu=fpv5-d16'
+    - '-mfloat-abi=hard'
+
+    # ARMCLANG v6 (与 clangd 兼容性最好)
+
+    # Preprocessor defines from Keil project
+    - '-DUSE_PWR_LDO_SUPPLY'
+    - '-DUSE_HAL_DRIVER'
+    - '-DSTM32H750xx'
+
+    # Include paths
+    - '-I'
+    - 'Core/Inc'
+    - '-I'
+    - 'Drivers/STM32H7xx_HAL_Driver/Inc'
+    - '-I'
+    - 'Drivers/STM32H7xx_HAL_Driver/Inc/Legacy'
+    - '-I'
+    - 'Drivers/CMSIS/Device/ST/STM32H7xx/Include'
+    - '-I'
+    - 'Drivers/CMSIS/Include'
+    - '-I'
+    - 'code'
+
+    # libc: 禁用宿主 libc, 使用 ARM GCC newlib
+    - '-nostdlibinc'
+    - '-I'
+    - 'C:/Path/toolchains/arm-gcc/arm-none-eabi/include'
+
+    # C standard
+    - '-std=c11'
