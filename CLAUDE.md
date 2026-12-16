@@ -14,7 +14,7 @@
 | 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI3，30 MHz，不用 INT）、五向按键、USART1 调试串口 |
 | 时钟     | SYSCLK 480 MHz（VOS0）；PLL2P 40 MHz → ADC；PLL3P 60 MHz → SPI123；TIM1/TIM6 定时器时钟 240 MHz |
 | 速度基线 | 空载 366 rpm ≈ 1.63 m/s；额定 293 rpm ≈ 1.30 m/s；车重目标 ≤ 1.5 kg     |
-| 当前状态 | CubeMX 外设配置完成并编译通过（2026-12-16，0 Error / 0 Warning，Code=44150 B ≈ 44 KB Flash）；主板未制板，待硬件实测 |
+| 当前状态 | CubeMX 外设配置完成并编译通过（2026-12-16，0 Error / 0 Warning，Code=44150 B ≈ 44 KB Flash）；`code/` 14 模块骨架已挂入 Keil 工程并编译通过（29 文件，待实现）；主板未制板，待硬件实测 |
 
 **单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测硬件（线圈、调理电路、接口约定、调试验收）以 `docs/电磁检测方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
@@ -32,7 +32,8 @@ docs/                                      # 项目文档
 └── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA）
 four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 ├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
-├── Core/Src|Inc/           # 生成代码 + 用户模块（bsp_*.c、ctrl_*.c）
+├── Core/Src|Inc/           # CubeMX 生成代码（保持生成状态）
+├── code/                   # 用户模块（headline.h 聚合；app/isr/imu963ra/ips200pro/motor/encoder/em_track/pid/ctrl/app_params/key/screen/uart/vofa）
 ├── Drivers/                # HAL 库（勿改）
 └── MDK-ARM/                # Keil 工程 four-wheel-drive_electromagnetic_car.uvprojx
 龙哥开源/                   # 课程参考实现（G431 + HAL），已 gitignore，不入库
@@ -47,7 +48,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
 | 体积     | 2026-12-16 构建：Code=44150 B、RO=754 B、RW=16 B、ZI=5080 B（Flash ≈43.9 KB / 128 KB = 34%） |
-| 新增文件 | 放 `Core/Src`、`Core/Inc`，**并在 Keil 工程树中手动添加**，否则不参与编译           |
+| 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
 
 **CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
 

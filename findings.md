@@ -27,6 +27,14 @@
 - 外设：`SPI2.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_8`、`SPI2.CalculateBaudRate=7.5 MBits/s`；`SPI3.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_2`、`SPI3.CalculateBaudRate=30.0 MBits/s`；`ADC1.SamplingTime-0..3=ADC_SAMPLETIME_64CYCLES_5`；`NVIC.USART1_IRQn=true:2:0:...`；`TIM3/4/5/8.IC1Filter=3`、`IC2Filter=3`
 - 未分配：PB4、PE8；TIM2 不在 `Mcu.IP*` 列表
 
+## 参考实现注记
+
+- 逐飞 `zf_device_ips200pro.c` SPI Mode 0、无 MISO；`zf_device_imu963ra.c` SPI Mode 0（GBK 编码，只读，勿复制原文件）。来源：项目 CLAUDE.md / 方案文档。
+- 参考框架（`D:\project\Self-balancing-bicycle--Cygnus\g431-drive\code`）：扁平 `code/`，`headline.h` 聚合 HAL + 标准库 + 全部模块头，各 `.c` 仅 include `"headline.h"`；`app.c/h` 提供 `app_init()` / `app_main()` 供 `main.c` 调用；`isr.c` 集中 HAL 回调；`uart.c` 与 `vofa.c` 分层（uart 负责发送/printf，vofa 只组帧）；Keil 工程 `code` 组注册全部文件，IncludePath 末尾追加 `../code`（Core/Inc 在前，避免同名的 `Core/Inc/spi.h` 被 `code/spi.h` 遮蔽）。来源：参考工程 CLAUDE.md、headline.h、uvprojx。
+- 本工程 `code/` 骨架（2026-12-16）：`headline.h` + 14 对 `.c/.h`（`app`、`isr`、`imu963ra`、`ips200pro`、`motor`、`encoder`、`em_track`、`pid`、`ctrl`、`app_params`、`key`、`screen`、`uart`、`vofa`）共 29 文件；原 `spi` 模块已拆为 IMU963RA 与 IPS200PRO 两个设备驱动，`headline.h` 直接 include CubeMX 生成的 `spi.h`（取 `hspi2/hspi3`）；速度环与方向环合并为 `ctrl`；`menu` 改为 `screen`（屏幕显示，汇总状态刷新，非仅菜单）。已挂入 Keil 工程（`code` 组 29 文件 + IncludePath 末尾 `..\code`），2026-12-16 23:52 重建 0 Error / 0 Warning（Code=44150 B，占位函数未增大体积）；`main.c` 尚未接入 `app_init`/`app_main`。
+- 模块缺口评估结论（2026-12-16，用户确认补齐）：已补 `isr`（中断回调集中）、`uart`（USART1 驱动/printf 重定向）、`key`（五向按键扫描）、`ctrl_speed` / `ctrl_steer` / `app_params`（控制环与参数集中，后两控制环合并为 `ctrl`）；SPI 拆分为 `imu963ra` 与 `ips200pro`；`menu` 改为 `screen`。
+- PWM 频率讨论（2026-12-16）：当前 17 kHz（TIM1 240 MHz / 14118 ≈ 17.0 kHz，ARR=14117）。17 kHz 为智能车电磁组避开 20 kHz 信号的经验/惯例值，不是唯一推导；15 kHz 同样可行（距 20 kHz 基波 5 kHz，30/45 kHz 谐波不落 20 kHz 带）；10 kHz 不推荐（二次谐波 = 20 kHz，占空比非 50% 时存在）；20 kHz 禁止（基波与赛道信号同频）。决定保持 17 kHz 不改。来源：项目方案文档 + 频域分析（本会话）。
+
 ## 文档口径
 
 - 2026-12-16 用户要求：项目文档不留历史（不写检查过程、旧值、已解决条目、勘误叙述）；只写当前有效配置与结论。过程记录进 `progress.md` 与 git 历史。

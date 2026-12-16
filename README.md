@@ -2,7 +2,7 @@
 
 本项目是测控二级项目（传感器与单片机应用综合实践）的电磁循迹四驱小车固件工程：STM32H750VBT6 核心板 + TB6612 四路驱动 + 4 路电磁线圈循迹，目标是在 PVC 赛道（含圆环、坡道、直角弯）上全自主行驶。
 
-当前状态：CubeMX 外设配置已完成并编译通过（2026-12-16，0 Error / 0 Warning，Code≈44 KB）；主板尚未制造（预计 2026 年 12 月下旬），待硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测。
+当前状态：CubeMX 外设配置已完成并编译通过（2026-12-16，0 Error / 0 Warning，Code≈44 KB）；`code/` 模块骨架已挂入 Keil 工程并编译通过（待实现）；主板尚未制造（预计 2026 年 12 月下旬），待硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测。
 
 ## 文档索引
 
@@ -27,7 +27,7 @@ docs/                                      # 项目文档
 ├── 软件配置方案.md                         # CubeMX 逐外设配置与实测方法
 ├── 任务书缺口清单.md                       # 任务书/实施方案缺口与补齐方向
 └── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA）
-four-wheel-drive_electromagnetic_car/      # CubeMX 工程（Core / Drivers / MDK-ARM）
+four-wheel-drive_electromagnetic_car/      # CubeMX 工程（Core 生成代码 / code 用户模块 / Drivers / MDK-ARM）
 龙哥开源/                                  # 课程参考实现（gitignore，不入库）
 ```
 

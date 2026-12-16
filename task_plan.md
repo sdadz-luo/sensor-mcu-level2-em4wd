@@ -25,14 +25,16 @@
 | 6 | 文档去历史化（删除检查记录、旧口径、已解决条目） | **Status:** complete |
 | 7 | 目录与命名调整：三文件移至项目根目录；新建 docs/（原名：方案规划→二级项目整体方案规划、底板设计方案→主板设计方案、CubeMX配置方案→软件配置方案，图片/迁入 docs/），全库引用与“主板”术语同步 | **Status:** complete |
 | 8 | git 提交（外设配置与生成代码；文档同步与重组、三文件）（2026-12-16） | **Status:** complete |
-| 9 | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
-| 10 | 驱动模块开发（`bsp_*.c` / `ctrl_*.c`，见 `docs/二级项目整体方案规划.md` 第 6 节）（owner：后续会话；前置：硬件实测） | **Status:** pending |
+| 9 | 按参考工程建立 `code/` 模块框架：`headline.h` + `app` / `isr` / `imu963ra` / `ips200pro` / `motor` / `encoder` / `em_track` / `pid` / `ctrl` / `app_params` / `key` / `screen` / `uart` / `vofa` 共 29 个文件（接口声明 + 占位实现；原 spi 拆为 IMU963RA 与 IPS200PRO，速度/方向环合并为 ctrl，menu 改为 screen）；已挂入 Keil 工程（`code` 组 + IncludePath `..\code`）并整工程编译通过（0 Error / 0 Warning，Code=44150 B） | **Status:** complete |
+| 10 | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
+| 11 | 驱动模块开发（`code/` 下各模块，见 `docs/二级项目整体方案规划.md` 第 6 节）（owner：后续会话；前置：硬件实测） | **Status:** pending |
 
 ## 下一步
 
-1. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测，只把最终状态写入文档（不记录历史）。
-2. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
-3. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
+1. 在 `main.c` 的 USER CODE 区接入 `headline.h`、`app_init()` / `app_main()`，再按模块实现 `code/` 各模块。
+2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测，只把最终状态写入文档（不记录历史）。
+3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
+4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
 
 ## 错误表
 
