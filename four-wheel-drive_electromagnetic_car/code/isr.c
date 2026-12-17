@@ -1,6 +1,6 @@
 /**
   * @file    isr.c
-  * @brief   中断回调集中：HAL 回调实现（TIM6 5 ms 控制节拍、USART1 接收），
+  * @brief   中断回调集中：HAL 回调实现（TIM6 5 ms 控制节拍、USART1 收发），
   *          逻辑转调各模块
   * @author  sdadz-luo
   */
@@ -31,4 +31,34 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     if (tick % STEER_TICK_DIVIDER == 0U) ctrl_steer_update();
 
     ctrl_speed_update();
+}
+
+/**
+  * @brief  USART1 接收完成回调：单字节入 uart RX 环形缓冲并重新启动接收
+  * @note   运行在中断上下文（USART1 抢占优先级 2，低于 TIM6，不会打断控制节拍）
+  */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance != USART1) return;
+    uart_rx_complete_isr();
+}
+
+/**
+  * @brief  USART1 发送完成回调：推进 uart TX 环形缓冲并续发下一段
+  * @note   运行在中断上下文（USART1 抢占优先级 2，低于 TIM6）
+  */
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance != USART1) return;
+    uart_tx_complete_isr();
+}
+
+/**
+  * @brief  USART1 错误回调：由 uart 模块按错误类型恢复接收
+  * @note   运行在中断上下文（USART1 抢占优先级 2，低于 TIM6）
+  */
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance != USART1) return;
+    uart_error_isr();
 }

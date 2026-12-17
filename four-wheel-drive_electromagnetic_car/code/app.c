@@ -11,7 +11,75 @@
 
 /* 主循环慢任务周期（SysTick 1 ms 时间片，不用阻塞延时）；
    按键扫描周期由 key.h 的 KEY_SCAN_PERIOD_MS（10 ms）定义 */
-#define APP_SCREEN_PERIOD_MS  50U   /* 屏幕刷新周期（20 Hz） */
+#define APP_SCREEN_PERIOD_MS 50U /* 屏幕刷新周期（20 Hz） */
+#define APP_DEBUG_PERIOD_MS  10U /* 串口命令解析与 VOFA 波形发送周期（100 Hz） */
+
+/* VOFA JustFloat 波形通道数：通道 0–7 依次对应 CtrlDebug 的 8 个字段
+   （PC 端 VOFA+ 按此顺序绑定 8 个通道，改顺序需两端同步） */
+#define APP_VOFA_CH_COUNT 8U
+
+/* 串口文本行命令接收：每次从 RX 环形缓冲取出的字节数、单行缓冲大小（含 '\0'） */
+#define APP_CMD_RX_CHUNK  16U
+#define APP_CMD_LINE_SIZE 16U
+
+/* 组装 8 通道诊断快照并经 USART1 发送一帧 JustFloat（主循环 100 Hz 调用） */
+static void app_vofa_send(void)
+{
+    CtrlDebug dbg;
+    float channels[APP_VOFA_CH_COUNT];
+
+    ctrl_get_debug(&dbg);
+    channels[0] = dbg.left_target_mps;
+    channels[1] = dbg.left_speed_mps;
+    channels[2] = dbg.right_target_mps;
+    channels[3] = dbg.right_speed_mps;
+    channels[4] = dbg.track_error;
+    channels[5] = dbg.gyro_z_dps;
+    channels[6] = dbg.steer_output_mps;
+    channels[7] = dbg.track_element;
+
+    vofa_send(channels, (uint8_t)APP_VOFA_CH_COUNT);
+}
+
+/* 串口文本行命令解析（主循环调用；中断只负责把字节放进 RX 环形缓冲）：
+   行尾 '\n' 或 "\r\n"，当前仅识别 "stop"（停车）。
+   处理结果不回显文本，避免文本字节混入只含 JustFloat 帧的发送流 */
+static void app_cmd_poll(void)
+{
+    static char cmd_line[APP_CMD_LINE_SIZE];
+    static uint8_t cmd_len = 0U;
+    static bool cmd_overflow = false;
+    uint8_t rx[APP_CMD_RX_CHUNK];
+    uint16_t n;
+    uint16_t i;
+
+    n = uart_read_bytes(rx, (uint16_t)sizeof(rx));
+    for (i = 0U; i < n; i++)
+    {
+        char c = (char)rx[i];
+
+        if (c == '\r') continue;
+
+        if (c == '\n')
+        {
+            cmd_line[cmd_len] = '\0';
+            if (!cmd_overflow && (strcmp(cmd_line, "stop") == 0)) ctrl_request_stop();
+            cmd_len = 0U;
+            cmd_overflow = false;
+            continue;
+        }
+
+        if (cmd_len < (APP_CMD_LINE_SIZE - 1U))
+        {
+            cmd_line[cmd_len] = c;
+            cmd_len++;
+        }
+        else
+        {
+            cmd_overflow = true; /* 超长行丢弃内容，等到换行后重新同步 */
+        }
+    }
+}
 
 /**
   * @brief  用户层初始化序列
@@ -46,7 +114,8 @@ void app_init(void)
 }
 
 /**
-  * @brief  主循环慢速任务：按键扫描（KEY_SCAN_PERIOD_MS，10 ms）、屏幕刷新（20 Hz）
+  * @brief  主循环慢速任务：按键扫描（10 ms）、屏幕刷新（20 Hz）、
+  *         串口命令解析与 VOFA 波形发送（100 Hz）
   * @note   采样、解算与控制全部在 TIM6 5 ms 中断内完成；
   *         每次 while(1) 调一次，按 HAL_GetTick 时间片分频，不做阻塞延时
   */
@@ -54,6 +123,7 @@ void app_main(void)
 {
     static uint32_t key_last_ms = 0U;
     static uint32_t screen_last_ms = 0U;
+    static uint32_t debug_last_ms = 0U;
     uint32_t now_ms = HAL_GetTick();
 
     /* 用无符号差值判断周期：HAL_GetTick 约 49.7 天回绕后仍正确，无需清零 */
@@ -67,5 +137,12 @@ void app_main(void)
     {
         screen_last_ms = now_ms;
         screen_update();
+    }
+
+    if (now_ms - debug_last_ms >= APP_DEBUG_PERIOD_MS)
+    {
+        debug_last_ms = now_ms;
+        app_cmd_poll();
+        app_vofa_send();
     }
 }

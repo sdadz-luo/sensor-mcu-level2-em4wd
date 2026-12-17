@@ -36,11 +36,12 @@
 | 17 | 速度环改增量式 PID（`pid.h`、`ctrl.h/.c` 注释，`app_params.h` 增 `speed_kd`/`speed_dead`）；按键驱动换知识库按键扫描状态机（`key.[ch]` 四键单击/双击/长按、PE2–PE5 上拉低有效、10 ms 固定周期 `key_read()`），`app.c` 用 `KEY_SCAN_PERIOD_MS` 时间片调用并注明 `HAL_GetTick` 回绕安全；知识库 `模块/按键扫描.md` 补固定周期 while 时间片用法并提交（6f85fc0）；文档同步增量式 PID 与构建体积（Keil `-j0` 0 Error / 0 Warning，Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B） | **Status:** complete |
 | 18 | 移植 IPS200PRO 协议屏驱动（`ips200pro.[ch]`：阻塞 SPI3 组包/发送核心、系统参数、通用操作、PAGE/LABEL/TABLE/WAVEFORM 写接口；跳过 INT 等待与读取类接口，修正 `vsnprintf` 越界与未初始化字段）与 `screen.c` 最小自检界面（竖屏、UTF-8、背光 100、绿色状态行、刷新计数/运行时间），`app.c` 检查屏初始化结果，`headline.h` 增 `<stdarg.h>`；Keil `-j0` 增量构建 0 Error / 0 Warning（Code=53144 B、RO=896 B、RW=16 B、ZI=5224 B），clangd `--check` 0 errors | **Status:** complete |
 | 19 | 补齐 IPS200PRO 全部写接口：METER / CLOCK / PROGRESS_BAR / CALENDAR / IMAGE（含分片显示、叠加线条/矩形）/ CONTAINER，系统参数 `set_date` / `set_time` / `set_parent` / `set_crc_state`，CRC 编译开关（默认关）；与参考头文件比对仅余 4 个依赖 MISO 的读取接口（`get_information` / `get_date` / `get_time` / `get_free_stack_size`）；Keil `-j0` 0 Error / 0 Warning（Code=53192 B、RO=896 B、RW=16 B、ZI=5224 B），clangd 0 errors | **Status:** complete |
+| 20 | 实现 USART1 调试串口与 VOFA JustFloat 波形：`uart.[ch]` 中断 + 环形缓冲非阻塞收发（TX 512 B / RX 128 B，`uart_tx_free`）；`vofa.[ch]` JustFloat 组帧发送（整帧空间判断，不足丢弃）；`isr.c` 增 UART 回调；`ctrl.[ch]` 增 `CtrlDebug` 诊断快照与停车锁存（`ctrl_request_stop` / `ctrl_release_stop`）；`app.c` 10 ms 串口任务（解析 `stop\n`、100 Hz 发 8 通道波形，不回显文本）；Keil `-j0` 0 Error / 0 Warning（Code=59128 B、RO=904 B、RW=16 B、ZI=5944 B），clangd `--check` 0 errors | **Status:** complete |
 
 ## 下一步
 
-1. 按模块实现 `code/` 其余模块（`encoder`、`em_track`、`imu963ra`、`motor`、`ctrl`、`uart`、`vofa`）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、双PD 模块已落；正式屏幕仪表盘待各模块状态量就绪后替换自检界面。
-2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测，只把最终状态写入文档（不记录历史）。
+1. 按模块实现 `code/` 其余模块（`encoder`、`em_track`、`imu963ra`、`motor`、`ctrl`、屏幕菜单/仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）已落；屏幕菜单（调参）待实现。
+2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测（含无线 DAP 串口透传与 VOFA+ 波形），只把最终状态写入文档（不记录历史）。
 3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
 4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
 5. 修改 `.uvprojx` 的宏或 include 路径后，重跑 `keil-clangd-setup` 更新 `.clangd` / `compile_flags.txt`。

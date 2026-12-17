@@ -15,6 +15,21 @@ typedef enum
     TRACK_SLOPE         /* 坡道 */
 } TrackElement;
 
+/* 诊断快照：供 VOFA 波形与后续屏幕仪表盘读取（控制中断更新、主循环拷贝）；
+   左右为控制逻辑侧，通道↔车轮物理位置映射由装车标定确定。
+   字段顺序即 VOFA 通道 0–7 顺序 */
+typedef struct
+{
+    float left_target_mps;  /* 左目标线速度 m/s */
+    float left_speed_mps;   /* 左实际线速度 m/s（同侧两轮平均） */
+    float right_target_mps; /* 右目标线速度 m/s */
+    float right_speed_mps;  /* 右实际线速度 m/s（同侧两轮平均） */
+    float track_error;      /* 电磁横偏 err ∈ [-1, 1] */
+    float gyro_z_dps;       /* 陀螺 z 轴角速度 dps（安装轴与符号装车标定） */
+    float steer_output_mps; /* 转向环差速输出 m/s */
+    float track_element;    /* 当前赛道元素（TrackElement 枚举值转 float） */
+} CtrlDebug;
+
 /* 初始化速度环与转向环 PID、目标值及赛道元素状态机 */
 void ctrl_init(void);
 
@@ -31,5 +46,15 @@ void ctrl_steer_update(void);
 
 /* 当前识别到的赛道元素 */
 TrackElement ctrl_steer_get_element(void);
+
+/* 请求停车（主循环调用，如串口 stop 命令）：置位锁存，TIM6 后续控制拍输出
+   PWM 0 并跳过控制；锁存保持到 ctrl_release_stop() 被本地按键/屏幕调用 */
+void ctrl_request_stop(void);
+
+/* 解除停车锁存（仅本地按键/屏幕菜单调用，串口命令不调用） */
+void ctrl_release_stop(void);
+
+/* 拷贝诊断快照（主循环调用；内部短临界区保证 8 个 float 来自同一控制拍） */
+void ctrl_get_debug(CtrlDebug *out);
 
 #endif /* CTRL_H */
