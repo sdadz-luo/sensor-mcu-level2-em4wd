@@ -1,4 +1,4 @@
-# ===== 编译产物（Keil MDK / ARMCC）=====
+# ===== Keil MDK / ARMCC / ARMCLANG 编译产物 =====
 *.o
 *.d
 *.obj
@@ -13,32 +13,34 @@
 *.htm
 *.lst
 *.tra
-*.__i
 *.iex
+*.__i
 *.rpt
 *.plg
 *.scvd
-*.bak
-*.ddk
-*.edk
-*.tmp
 *.omf
+*.fed
+*.bak
 
-# ===== Keil 构建输出 =====
-project/mdk/Objects/
-project/mdk/Listings/
-project/mdk/DebugConfig/
+# ===== Keil 构建输出目录与 IDE 状态 =====
+# 该目录只跟踪 scatter 文件（.sct），其余 Keil 生成物忽略
+four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car/
 *.uvgui*
+EventRecorderStub.scvd
 JLinkLog.txt
 JLinkSettings.ini
 
 # ===== IDE / 工具缓存 =====
 .vscode/
+.idea/
 .cache/
 compile_commands.json
+__pycache__/
+*.py[cod]
 
-# ===== 系统与编辑器 =====
+# ===== 系统与编辑器临时文件 =====
 Thumbs.db
+desktop.ini
 .DS_Store
 *~
 *.swp
