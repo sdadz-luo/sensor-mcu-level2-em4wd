@@ -49,7 +49,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 编辑器   | VS Code + clangd：使用工程根 `.clangd`、`compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径） |
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
-| 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/二级项目-电磁循迹四驱小车/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
+| 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
 | 体积     | 2026-12-17 构建：Code=59128 B、RO=904 B、RW=16 B、ZI=5944 B（Flash ≈58.6 KB / 128 KB = 46%） |
 | 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
 
@@ -82,7 +82,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 - TB6612 接法：每电机 1 路 PWM + 2 路 GPIO（AIN1/AIN2）；STBY 并联到 PD11 拉高
 - 编码器 3.3V 供电，直连 MCU IO；内部上拉已启用（PA7 仅 3.3V 耐受，必须 3.3V 供电）
 - PA13/PA14 走核心板 SWD 烧录口，不可占用；PA9/PA10 被烧录口串口占用，主板不可他用
-- PB4 未分配（屏 INT 不接）；驱动移植时不等待 INT，硬件到货实测确认（见 `docs/软件配置方案.md` 第 8 节）
+- PB4 未分配（屏 INT 不接）；驱动已跳过 INT 等待，硬件到货实测确认（见 `docs/软件配置方案.md` 第 8 节）
 - 所有模块物理位置与朝向装车后确定：FL/FR/BL/BR 为板级逻辑通道名，电磁通道↔线圈位置/极性、IMU 安装轴/符号、车轮正方向均装车后标定写入 `app_params`，代码不预设物理摆放
 
 ## 五、HAL 关键接口与工程约定
