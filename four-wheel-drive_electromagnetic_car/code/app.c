@@ -34,8 +34,8 @@ void app_init(void)
     encoder_init();
     em_track_init();
     imu963ra_init();
-    ips200pro_init();
-    screen_init();
+    /* 屏幕为调试外设：初始化只校验 SPI 发送链路，失败不影响其余模块启动 */
+    if (ips200pro_init()) screen_init();
     ctrl_init();
 
     /* 执行机构最后使能：PWM 初始占空比 0 */

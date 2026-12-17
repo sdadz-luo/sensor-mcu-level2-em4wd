@@ -15,6 +15,7 @@
 #include <stddef.h>  // IWYU pragma: export
 #include <string.h>  // IWYU pragma: export
 #include <math.h>    // IWYU pragma: export
+#include <stdarg.h>  // IWYU pragma: export
 #include <stdio.h>   // IWYU pragma: export
 
 /* ---- CubeMX 生成外设头 ---- */

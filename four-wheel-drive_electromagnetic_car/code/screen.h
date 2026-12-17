@@ -3,7 +3,8 @@
 
 /**
   * @file    screen.h
-  * @brief   屏幕显示：汇总速度、电磁、模式等状态，由 app_main 按 20 Hz 调度刷新 IPS200PRO
+  * @brief   屏幕显示：IPS200PRO 最小自检界面（标题、中文、刷新计数、运行时间），
+  *          由 app_main 按 20 Hz 调度刷新；正式仪表盘待各模块状态量就绪后替换
   * @author  sdadz-luo
   */
 

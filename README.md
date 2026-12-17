@@ -2,7 +2,7 @@
 
 本项目是测控二级项目（传感器与单片机应用综合实践）的电磁循迹四驱小车固件工程：STM32H750VBT6 核心板 + TB6612 四路驱动 + 4 路电磁线圈循迹，目标是在 PVC 赛道（含圆环、坡道、直角弯）上全自主行驶。
 
-当前状态：CubeMX 外设配置已完成；`code/` 模块框架已挂入 Keil 工程，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）、主循环时间片调度（按键 10 ms / 屏幕 20 Hz）与双PD 参数框架已落（2026-12-17 构建 0 Error / 0 Warning，Code=45712 B ≈ 45.4 KB）；按键扫描已实现，其余模块待实现；主板尚未制造（预计 2026 年 12 月下旬），待硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测。
+当前状态：CubeMX 外设配置已完成；`code/` 模块框架已挂入 Keil 工程，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）、主循环时间片调度（按键 10 ms / 屏幕 20 Hz）与双PD 参数框架已落（2026-12-17 构建 0 Error / 0 Warning，Code=53192 B ≈ 52.8 KB）；按键扫描、IPS200PRO 协议屏驱动（全部写接口）与最小自检界面已实现，其余模块待实现；主板尚未制造（预计 2026 年 12 月下旬），待硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测。
 
 ## 文档索引
 
@@ -44,6 +44,6 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程（Core 生成代码 /
 
 - 引脚分配以 `docs/二级项目整体方案规划.md` 3.3 节为准；
 - 编码器必须 3.3 V 供电（PA7 仅 3.3 V 耐受）；
-- 屏 INT 不接、PB4 未分配；驱动移植时不等待 INT，到货实测确认（见 `docs/软件配置方案.md` 第 8 节）；蜂鸣器本版不配置（PE8 预留）；
+- 屏 INT 不接、PB4 未分配；驱动已跳过 INT 等待，到货实测确认（见 `docs/软件配置方案.md` 第 8 节）；蜂鸣器本版不配置（PE8 预留）；
 - 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测；改 CubeMX 配置后重新生成并在 Keil 复查工程选项与编译结果。
 - VS Code + clangd：工程根已生成 `.clangd` 与 `compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径）；改宏或 include 路径后重跑 `keil-clangd-setup`，诊断未刷新时执行 `clangd: Restart language server`。
