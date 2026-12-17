@@ -9,35 +9,35 @@
   */
 
 /* ---- 常用基础头 ---- */
-#include "main.h"    /* CubeMX 主头：stm32h7xx_hal.h、引脚宏与 Error_Handler */
-#include <stdbool.h>
-#include <stdint.h>
-#include <stddef.h>
-#include <string.h>
-#include <math.h>
-#include <stdio.h>
+#include "main.h"    /* CubeMX 主头：stm32h7xx_hal.h、引脚宏与 Error_Handler */ // IWYU pragma: export
+#include <stdbool.h> // IWYU pragma: export
+#include <stdint.h>  // IWYU pragma: export
+#include <stddef.h>  // IWYU pragma: export
+#include <string.h>  // IWYU pragma: export
+#include <math.h>    // IWYU pragma: export
+#include <stdio.h>   // IWYU pragma: export
 
 /* ---- CubeMX 生成外设头 ---- */
-#include "adc.h"
-#include "spi.h"     /* hspi2 / hspi3：SPI2、SPI3 句柄 */
-#include "tim.h"
-#include "usart.h"
-#include "gpio.h"
+#include "adc.h"     // IWYU pragma: export
+#include "spi.h"     /* hspi2 / hspi3：SPI2、SPI3 句柄 */ // IWYU pragma: export
+#include "tim.h"     // IWYU pragma: export
+#include "usart.h"   // IWYU pragma: export
+#include "gpio.h"    // IWYU pragma: export
 
 /* ---- 模块头 ---- */
-#include "app_params.h"
-#include "pid.h"
-#include "vofa.h"
-#include "uart.h"
-#include "encoder.h"
-#include "motor.h"
-#include "em_track.h"
-#include "imu963ra.h"
-#include "ips200pro.h"
-#include "key.h"
-#include "screen.h"
-#include "ctrl.h"
-#include "isr.h"
-#include "app.h"
+#include "app_params.h" // IWYU pragma: export
+#include "pid.h"        // IWYU pragma: export
+#include "vofa.h"       // IWYU pragma: export
+#include "uart.h"       // IWYU pragma: export
+#include "encoder.h"    // IWYU pragma: export
+#include "motor.h"      // IWYU pragma: export
+#include "em_track.h"   // IWYU pragma: export
+#include "imu963ra.h"   // IWYU pragma: export
+#include "ips200pro.h"  // IWYU pragma: export
+#include "key.h"        // IWYU pragma: export
+#include "screen.h"     // IWYU pragma: export
+#include "ctrl.h"       // IWYU pragma: export
+#include "isr.h"        // IWYU pragma: export
+#include "app.h"        // IWYU pragma: export
 
 #endif /* HEADLINE_H */
