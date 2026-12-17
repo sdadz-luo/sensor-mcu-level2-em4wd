@@ -13,23 +13,25 @@
 
 #define EM_TRACK_CH_COUNT 4U
 
-/* 通道顺序：CH1=左外(PA2/INP14)，CH2=左内(PA3/INP15)，
-   CH3=右内(PA4/INP18)，CH4=右外(PA5/INP19) */
+/* 逻辑通道 = ADC1 扫描 Rank 顺序（PA2/INP14 → PA3/INP15 → PA4/INP18 → PA5/INP19）。
+   通道与线圈物理位置（左右/内外）的对应及极性装车后才能确定，
+   标定后写入参数表映射，代码不预设物理摆放 */
 typedef enum
 {
-    EM_CH_LEFT_OUT = 0,
-    EM_CH_LEFT_IN,
-    EM_CH_RIGHT_IN,
-    EM_CH_RIGHT_OUT
+    EM_CH_0 = 0, /* Rank1：PA2 / INP14 */
+    EM_CH_1,     /* Rank2：PA3 / INP15 */
+    EM_CH_2,     /* Rank3：PA4 / INP18 */
+    EM_CH_3      /* Rank4：PA5 / INP19 */
 } EmTrackChannel;
 
 /* 初始化：ADC 校准与首轮采样准备（ADC1 已由 CubeMX 配置） */
 void em_track_init(void);
 
-/* 200 Hz 调用：采集四通道一次并更新归一化结果 */
+/* 5 ms（200 Hz）调用：软件触发 ADC 采集四通道一次并更新归一化结果 */
 void em_track_update(void);
 
-/* 取最近一次四通道原始 ADC 值（16 位） */
+/* 取最近一次四通道原始 ADC 值（16 位，按 Rank 顺序写入 raw）
+   成功返回 true；尚无有效采样时返回 false 且不改写 raw */
 bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
 
 /* 横偏量 err ∈ [-1.0, 1.0]（正负方向由安装极性与标定确定） */

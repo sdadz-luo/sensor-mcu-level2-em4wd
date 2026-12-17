@@ -14,7 +14,7 @@
 | 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI3，30 MHz，不用 INT）、五向按键、USART1 调试串口 |
 | 时钟     | SYSCLK 480 MHz（VOS0）；PLL2P 40 MHz → ADC；PLL3P 60 MHz → SPI123；TIM1/TIM6 定时器时钟 240 MHz |
 | 速度基线 | 空载 366 rpm ≈ 1.63 m/s；额定 293 rpm ≈ 1.30 m/s；车重目标 ≤ 1.5 kg     |
-| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块框架已挂入 Keil 并编译通过，`app_init` 已接入 `main.c`（`app_main` 与模块实现待接入）；2026-12-17 00:13 构建 0 Error / 0 Warning（Code=44592 B、RO=752 B、RW=16 B、ZI=5080 B ≈ 44.3 KB Flash）；主板未制板，待硬件实测 |
+| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块框架已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）、主循环时间片调度（按键 10 ms / 屏幕 20 Hz）与双PD 参数框架已落（按键扫描已实现，其余模块待接入）；2026-12-17 构建 0 Error / 0 Warning（Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B ≈ 45.4 KB Flash）；主板未制板，待硬件实测 |
 
 **单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测硬件（线圈、调理电路、接口约定、调试验收）以 `docs/电磁检测方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
@@ -49,10 +49,13 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 编辑器   | VS Code + clangd：使用工程根 `.clangd`、`compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径） |
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
-| 体积     | 2026-12-17 00:13 构建：Code=44592 B、RO=752 B、RW=16 B、ZI=5080 B（Flash ≈44.3 KB / 128 KB = 35%） |
+| 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/二级项目-电磁循迹四驱小车/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
+| 体积     | 2026-12-17 构建：Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B（Flash ≈45.4 KB / 128 KB = 35%） |
 | 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
 
 **CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
+
+**编译验证**：一律用上表命令行构建（`-j0` 后台无窗口）；不要不带 `-j0` 直接调用 UV4 或打开 μVision GUI 做编译验证，人工烧录、人工查看工程除外。
 
 ## 四、引脚分配（改代码前必读）
 
@@ -73,13 +76,14 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
 | IPS200PRO 屏（SPI3 只发送，30 MHz） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)；不用 INT |
 | 蜂鸣器 | 本版不配置（PE8 预留，未分配） |
-| 1 kHz 时基 | TIM6（内部） |
+| 5 ms 时基（200 Hz） | TIM6（内部；速度环 5 ms，转向环 10 ms） |
 
 - 核心板：鹿小班 LXB750VB-P1，板载 8 针烧录口（5V/GND/DIO/CLK/3V3/RST/TXD/RXD），XTARK 无线 DAP 直插；主板不引烧录/串口
 - TB6612 接法：每电机 1 路 PWM + 2 路 GPIO（AIN1/AIN2）；STBY 并联到 PD11 拉高
 - 编码器 3.3V 供电，直连 MCU IO；内部上拉已启用（PA7 仅 3.3V 耐受，必须 3.3V 供电）
 - PA13/PA14 走核心板 SWD 烧录口，不可占用；PA9/PA10 被烧录口串口占用，主板不可他用
 - PB4 未分配（屏 INT 不接）；驱动移植时不等待 INT，硬件到货实测确认（见 `docs/软件配置方案.md` 第 8 节）
+- 所有模块物理位置与朝向装车后确定：FL/FR/BL/BR 为板级逻辑通道名，电磁通道↔线圈位置/极性、IMU 安装轴/符号、车轮正方向均装车后标定写入 `app_params`，代码不预设物理摆放
 
 ## 五、HAL 关键接口与工程约定
 
@@ -88,6 +92,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 - ADC：`HAL_ADC_Start_DMA` / `HAL_ADC_Start`；上电先 `HAL_ADCEx_Calibration_Start`（16 位、4 Rank 扫描、64.5 cycles、软件触发）
 - 串口：`HAL_UART_Transmit` / `HAL_UART_Receive_IT` / DMA
 - 时基：HAL 用 SysTick；控制周期用 TIM6 中断
+- 主循环：`app_main` 用 `HAL_GetTick` 时间片调度（按键扫描 10 ms、屏幕刷新 50 ms），不加阻塞延时；实时任务全在 TIM6 回调
 - 中断回调统一在用户模块实现（`HAL_TIM_PeriodElapsedCallback` 等），`stm32h7xx_it.c` 保持生成状态
 
 ## 六、编码与工程陷阱（H7 专属）
@@ -100,8 +105,8 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 6. **TIM1/TIM8 的 PWM 输出受 MOE 门控**：HAL 的 `HAL_TIM_PWM_Start` 会自动置位；若改互补/刹车配置需显式核对。
 7. **TIM1 CCR 预装载**：H7 HAL 的 `TIM_OC_InitTypeDef` 无 OCPreload 字段、CubeMX 无该选项，代码用 `__HAL_TIM_ENABLE_OCxPRELOAD`。
 8. **CubeMX 重新生成会重置 Keil 工程选项**（MicroLIB、调试器、优化等级），每次生成后检查。
-9. **128 KB Flash 预算**：当前工程 Code=44592 B / RO=752 B（≈44.3 KB，35%）；-Os、MicroLIB、避免 newlib 浮点 printf；大块数据放外部 QSPI。
-10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见全局 CLAUDE.md 的 C 嵌入式规范）。
+9. **128 KB Flash 预算**：当前工程 Code=45712 B / RO=784 B（≈45.4 KB，35%）；-Os、MicroLIB、避免 newlib 浮点 printf；大块数据放外部 QSPI。
+10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
 11. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
 
 ## 七、待确认项
@@ -110,6 +115,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 2. 电池形态与容量（3S 锂电 / 12V 电源）
 3. 电磁线圈来源（自绕 / 成品电感）
 4. 屏 INT 不接的通信可靠性（到货实测；必要时飞线 PB4 或改板）
+5. 装车后标定项（所有模块物理位置/朝向：电机与编码器↔车轮位置及正方向、线圈通道↔位置及极性、IMU 安装轴与角速度符号）
 
 ## 参考
 

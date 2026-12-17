@@ -3,31 +3,49 @@
 
 /**
   * @file    key.h
-  * @brief   五向按键（PE2 上 / PE3 下 / PE4 左 / PE5 右，上拉输入，按下为低；中键未接）
+  * @brief   按键扫描模块（源自知识库 模块/按键扫描.md）：四键状态机扫描，支持单击、双击、长按。
+  *          消抖依赖固定调用周期 KEY_SCAN_PERIOD_MS（由 app_main 时间片保证 10 ms），
+  *          不占用定时器或中断；GPIO 移植层（PE2 上 / PE3 下 / PE4 左 / PE5 右，上拉低有效）见 key.c 顶部。
   * @author  sdadz-luo
   */
 
 #include <stdbool.h>
+#include <stdint.h>
 
-typedef enum
+#define KEY_COUNT             4U     /* 按键数量（五向键中键未接） */
+#define KEY_SCAN_PERIOD_MS    10U    /* key_read() 调用周期（ms） */
+#define KEY_LONG_PRESS_MS     800U   /* 长按阈值（ms） */
+#define KEY_DOUBLE_WINDOW_MS  250U   /* 双击窗口（ms） */
+
+/* ============================================================
+ *  状态枚举
+ * ============================================================ */
+enum
 {
-    KEY_ID_UP = 0,
-    KEY_ID_DOWN,
-    KEY_ID_LEFT,
-    KEY_ID_RIGHT,
-    KEY_ID_COUNT
-} KeyId;
+    KEY_STATE_IDLE        = 0, /* 等待按下 */
+    KEY_STATE_PRESSED     = 1, /* 已按下，计时中 */
+    KEY_STATE_WAIT_DOUBLE = 2  /* 第一击已松开，等第二击或窗口超时 */
+};
 
-/* 初始化按键状态（GPIO 上拉已由 CubeMX 配置） */
+/* ============================================================
+ *  按键数据结构
+ * ============================================================ */
+struct keys
+{
+    uint8_t  state;          /* 状态机状态（KEY_STATE_xxx） */
+    bool     key_sta;        /* 当前电平（0=按下，1=松开） */
+    uint16_t time;           /* 按下计时（扫描周期数） */
+    uint16_t double_time;    /* 双击窗口剩余时间（扫描周期数） */
+    bool     double_pending; /* 本次按下是双击的第二击 */
+    bool     single_flag;    /* 单击事件标志（读取后手动清零） */
+    bool     double_flag;    /* 双击事件标志（读取后手动清零） */
+    bool     long_flag;      /* 长按事件标志（读取后手动清零） */
+    bool     long_triggered; /* 长按已触发标记（防重复） */
+};
+
+extern struct keys key[KEY_COUNT];
+
 void key_init(void);
-
-/* 周期扫描与消抖，更新按键状态与按下沿事件 */
-void key_scan(void);
-
-/* 指定键当前是否稳定按下 */
-bool key_is_down(KeyId id);
-
-/* 取指定键的按下沿事件（每次按下只返回一次 true，读取后清除） */
-bool key_take_press(KeyId id);
+void key_read(void);
 
 #endif /* KEY_H */

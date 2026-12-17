@@ -25,6 +25,14 @@
 - 目标：接入 `main.c` 并验证编译 / 已完成：用户已在 `Core/Src/main.c` USER CODE 区加入 `#include "headline.h"` 与 `app_init()`；2026-12-17 00:13 Keil 增量构建 0 Error / 0 Warning（Code=44592 B、RO=752 B、RW=16 B、ZI=5080 B）/ 剩余：`app_main()` 接入主循环与模块实现
 - 目标：处理 clangd 聚合头提示并重跑配置脚本 / 已完成：`headline.h` 每条 include 加 `// IWYU pragma: export`，消除 `app.c` 的 unused-includes 提示；重跑 `keil-clangd-setup` 得到 `STATUS=GENERATED+VERIFIED scope=clangd-config`，配置与上一版一致（`.bak` 已被 gitignore）/ 剩余：模块实现
 
+## 2026-12-17
+
+- 目标：按参考工程习惯与用户决策调整控制调度口径 / 已完成：用户改 TIM6 周期为 4999（5 ms，200 Hz），确定速度环 5 ms、转向环 10 ms；方案改为采样/解算/闭环全部在 TIM6 中断内直做（软件触发 ADC 轮询，不用 TIM7/DMA），转向环采用知识库双PD（err + 陀螺仪 Z 轴角速度），主循环只跑状态机/按键/屏幕/串口；同步 `docs/二级项目整体方案规划.md` v0.5、`docs/软件配置方案.md` v0.3、`CLAUDE.md`、`README.md`；`pid.[ch]` 换为知识库三形式模块，`app_params.[ch]` 扩展双PD 参数，`isr.c` 落 5 ms/10 ms 调度，`app.c` 落 `app_main()` 慢任务并接入 `main.c`；arm-none-eabi-gcc 语法检查与 Keil 增量构建均 0 Error / 0 Warning（Code=44760 B、RO=752 B、RW=16 B、ZI=5088 B）/ 剩余：`code/` 各模块实现、硬件实测
+
+- 目标：按键扫描周期化与装车标定项文档化 / 已完成：`app_main` 用 `HAL_GetTick` 时间片调度按键扫描 10 ms、屏幕刷新 50 ms（不阻塞）；`em_track.h` 改为逻辑 Rank 枚举、`encoder/motor/ctrl/app_params/key` 头注释与 `电磁检测方案.md`、`主板设计方案.md`、`二级项目整体方案规划.md` v0.6、`软件配置方案.md`、`CLAUDE.md` 去除物理位置/轴向预设并补装车标定项；Keil 增量构建 0 Error / 0 Warning（Code=44776 B、RO=752 B、RW=16 B、ZI=5088 B）/ 剩余：`code/` 各模块实现、硬件到货实测与装车标定
+- 目标：按全局代码可读性要求审查现有代码并更新文档 / 已完成：全局 `CLAUDE.md` §4 新增「代码可读性」；审查 `code/` 与 `main.c` USER CODE，修改 `isr.c`（`STEER_TICK_DIVIDER` 命名常量、中断上下文与共享资源注释）、`app.c`（`key_last_ms`/`screen_last_ms` 命名、空行）、`ctrl.h`（`TrackElement` 注释、去掉物理左右假设）、`app_params.h`（增益按每次调用计）、`vofa.h`（协议常量具名）、`pid.h`/`em_track.h`/`screen.h`/`ips200pro.h`/`isr.h` 注释与返回契约；文档同步（体积数字不变，CLAUDE/README/方案无需改）；Keil 增量构建 0 Error / 0 Warning（Code=44808 B、RO=752 B、RW=16 B、ZI=5088 B）/ 剩余：`code/` 各模块实现、硬件到货实测与装车标定
+- 目标：速度环切增量式 PID、按键换知识库按键扫描、更新知识库说明 / 已完成：`pid.h`/`ctrl.h`/`ctrl.c`/`app_params.h` 改增量式 PID 注释与参数（增 `speed_dead`，保留用户加的 `speed_kd`）；`key.[ch]` 换为知识库四键状态机（单击/双击/长按，`key_read()` 10 ms 固定周期，PE2–PE5 上拉低有效）；`app.c` 用 `KEY_SCAN_PERIOD_MS` 时间片调用并注明无符号差值回绕安全；知识库 `模块/按键扫描.md` 补 while 时间片用法与依赖/坑说明，check.py 通过（❌0 / ⚠️0 / 📋3 既有提示），提交 6f85fc0；项目文档同步增量式 PID 与体积数字；Keil `-j0` 增量构建 0 Error / 0 Warning（Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B）/ 剩余：`code/` 其余模块实现、硬件实测与装车标定（用户已确认保留 `ctrl.c`：`pid.c` 维持知识库纯算法模块，控制层在 `ctrl.c` 实现）
+
 ## 当前阶段复述
 
-- 目标：完成 CubeMX 配置、文档同步、代码框架与初始化接入 / 已完成：外设配置、文档重组、`code/` 14 模块框架挂 Keil、clangd 配置、`app_init` 实现并接入 `main.c`（2026-12-17 00:13 构建 0 Error / 0 Warning，Code=44592 B）/ 剩余：`app_main()` 接入主循环与模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测
+- 目标：完成 CubeMX 配置、文档同步、代码框架、初始化与控制节拍骨架 / 已完成：外设配置、文档重组、`code/` 14 模块框架挂 Keil、clangd 配置、`app_init` / `app_main` 接入 `main.c`、TIM6 5 ms 节拍调度与知识库 PID 模块落盘、主循环时间片调度（按键 10 ms / 屏幕 20 Hz）、装车标定项文档化、速度环改增量式 PID 与知识库按键扫描实现（2026-12-17 构建 0 Error / 0 Warning，Code=45712 B）/ 剩余：其余模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测并完成装车标定

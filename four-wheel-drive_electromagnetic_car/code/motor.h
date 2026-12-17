@@ -8,7 +8,8 @@
   * @author  sdadz-luo
   */
 
-/* 电机通道：FL=TIM1_CH1，FR=CH2，BL=CH3，BR=CH4（与编码器通道一一对应） */
+/* 电机逻辑通道：FL=TIM1_CH1，FR=CH2，BL=CH3，BR=CH4（与编码器通道一一对应）；
+   通道与车轮物理位置的对应及正转方向符号装车后标定 */
 typedef enum
 {
     MOTOR_FL = 0,

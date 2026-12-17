@@ -1,6 +1,6 @@
 /**
   * @file    ctrl.c
-  * @brief   控制层：四轮速度 PI 环与方向环（框架占位）
+  * @brief   控制层：四轮速度增量式 PID 环与双PD 转向环（框架占位）
   * @author  sdadz-luo
   */
 

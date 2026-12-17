@@ -13,7 +13,7 @@
 /* 复位并初始化协议屏，失败返回 false */
 bool ips200pro_init(void);
 
-/* 刷新一帧调试显示（10–20 Hz，由 app 调度） */
+/* 刷新一帧调试显示（由上层按 20 Hz 调度） */
 void ips200pro_update(void);
 
 #endif /* IPS200PRO_H */

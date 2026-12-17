@@ -30,10 +30,14 @@
 | 11 | 实现 `app.c` 初始化序列（参数→串口→时钟自检→各模块 init→电机→TIM6 1 kHz 中断）并在 `main.c` USER CODE 接入 `headline.h` + `app_init()`；`headline.h` 补 `// IWYU pragma: export` 消除聚合头误报；2026-12-17 00:13 增量编译 0 Error / 0 Warning（Code=44592 B、RO=752 B） | **Status:** complete |
 | 12 | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
 | 13 | 驱动模块开发（`code/` 下各模块，见 `docs/二级项目整体方案规划.md` 第 6 节）（owner：后续会话；前置：硬件实测） | **Status:** pending |
+| 14 | 调度口径调整：TIM6 5 ms（200 Hz）；速度环 5 ms、转向环 10 ms 双PD（知识库 PID 模块）；ADC 采样解算 5 ms 直采、主循环慢任务。同步 `pid.[ch]`、`app_params.[ch]`、`isr.c`、`app.c`、`main.c` 接入 `app_main()` 及文档；Keil 增量构建 0 Error / 0 Warning（Code=44760 B、RO=752 B、ZI=5088 B） | **Status:** complete |
+| 15 | 主循环按键扫描改为 10 ms 固定周期时间片（与屏幕 20 Hz 同用 `HAL_GetTick`，不阻塞）；去除代码/文档中的物理位置与轴向预设（电磁通道改逻辑 Rank 枚举、电机/编码器/IMU 标定说明），在方案、电磁、主板、CLAUDE 文档补装车标定项；Keil 增量构建 0 Error / 0 Warning（Code=44776 B、RO=752 B、ZI=5088 B） | **Status:** complete |
+| 16 | 按全局代码可读性要求审查 `code/`：`isr.c` 增转向分频命名常量与中断上下文/共享资源注释；`app.c` 时间戳变量改 `key_last_ms`/`screen_last_ms`、清理空行；`ctrl.h` 去掉物理左右假设并补 `TrackElement` 注释；`app_params.h` 补“增益按每次调用计”；`vofa.h` 协议常量具名；`pid.h`/`em_track.h`/`screen.h`/`ips200pro.h`/`isr.h` 注释与返回契约同步；Keil 增量构建 0 Error / 0 Warning（Code=44808 B 不变） | **Status:** complete |
+| 17 | 速度环改增量式 PID（`pid.h`、`ctrl.h/.c` 注释，`app_params.h` 增 `speed_kd`/`speed_dead`）；按键驱动换知识库按键扫描状态机（`key.[ch]` 四键单击/双击/长按、PE2–PE5 上拉低有效、10 ms 固定周期 `key_read()`），`app.c` 用 `KEY_SCAN_PERIOD_MS` 时间片调用并注明 `HAL_GetTick` 回绕安全；知识库 `模块/按键扫描.md` 补固定周期 while 时间片用法并提交（6f85fc0）；文档同步增量式 PID 与构建体积（Keil `-j0` 0 Error / 0 Warning，Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B） | **Status:** complete |
 
 ## 下一步
 
-1. 在 `main.c` 主循环接入 `app_main()`，再按模块实现 `code/` 各模块（`app_init` 与 `headline.h` 已接入）。
+1. 按模块实现 `code/` 各模块（`encoder`、`em_track`、`imu963ra`、`motor`、`ctrl`、`key`、`screen`、`uart`、`vofa`）；`app_init` / `app_main`、TIM6 5 ms 节拍调度骨架与双PD 模块已落。
 2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测，只把最终状态写入文档（不记录历史）。
 3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
 4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
@@ -48,3 +52,4 @@
 | 2026-12-16 | 切 SPI123 时钟源为 PLL1Q(480 MHz) 后时钟树红色 | VOS0 下 SPI123 内核时钟上限 200 MHz | 改用 PLL3P 60 MHz，SPI2 /8、SPI3 /2 |
 | 2026-12-16 | 文档中 47.5 cycles 档位无法设置 | H7 ADC 可选档位无 47.5（G4 档位） | 改 64.5 cycles |
 | 2026-12-16 | TIM1 OC Preload 在 CubeMX 找不到开关 | H7 HAL `TIM_OC_InitTypeDef` 无 OCPreload 字段 | 驱动代码调用 `__HAL_TIM_ENABLE_OCxPRELOAD` |
+| 2026-12-17 | `key.c` 展开 `KEY_GPIO_READ(key_pins[i])` 报 `'key_pin_t' has no member named 'key_pins'` | 宏形参名 `pin` 与结构体成员 `.pin` 同名，实参文本替换了成员名 | 改 `static inline key_gpio_read()` 函数，宏只做转发 |

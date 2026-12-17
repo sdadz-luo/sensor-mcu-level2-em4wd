@@ -1,14 +1,34 @@
 /**
   * @file    isr.c
-  * @brief   中断回调集中：HAL 回调实现（TIM6 1 kHz 控制节拍、USART1、后续 ADC/DMA），
-  *          逻辑转调各模块 on_xxx
+  * @brief   中断回调集中：HAL 回调实现（TIM6 5 ms 控制节拍、USART1 接收），
+  *          逻辑转调各模块
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* TIM6 1 kHz 控制节拍：待接入编码器更新、速度环与方向环分频调度 */
+/* TIM6 控制节拍 5 ms（PSC=239、ARR=4999 @ 1 MHz）；
+   转向环每 STEER_TICK_DIVIDER 拍执行一次（2 拍 = 10 ms，100 Hz） */
+#define STEER_TICK_DIVIDER 2U
+
+/**
+  * @brief  TIM6 更新中断回调：5 ms（200 Hz）控制节拍
+  * @note   运行在中断上下文（抢占优先级 0，高于 USART1 通信中断），
+  *         只做采样、解算与控制计算，不得打印或刷新屏幕。
+  *         共享数据：各模块内部缓存由本回调更新、主循环只读；g_app_params 在本回调内只读。
+  *         节拍顺序：读编码器 → 电磁采样解算 →（每 2 拍）双PD 转向与差速分配 → 速度环写 PWM
+  */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
-    (void)htim;
+    static uint32_t tick = 0U; /* 5 ms 节拍计数，用于转向环分频 */
+
+    if (htim->Instance != TIM6) return;
+
+    tick++;
+    encoder_update();
+    em_track_update();
+
+    if (tick % STEER_TICK_DIVIDER == 0U) ctrl_steer_update();
+
+    ctrl_speed_update();
 }
