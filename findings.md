@@ -38,6 +38,8 @@
 ## 工具链与编辑器
 
 - VS Code clangd 报 `Call to undeclared function 'MX_*_Init'`（2026-12-17）：工程缺少 `.clangd` / `compile_flags.txt`，clangd 无 include 路径与宏（`USE_HAL_DRIVER`、`STM32H750xx`），头文件声明未解析，C99 隐式函数声明报错。用 `keil-clangd-setup` 的 `parse_uvprojx.py` 按 uvprojx 生成 `four-wheel-drive_electromagnetic_car/.clangd` 与 `compile_flags.txt`（Cortex-M7 + fpv5-d16 hard-float、3 个宏、6 条 include 路径含 `code`、ARM GCC newlib），`clangd --check` 验证 `main.c` / HAL ADC / `code/app.c` 0 配置与诊断错误（`STATUS=GENERATED+VERIFIED`）。`.clangd` 相对 `-I` 按源文件目录解析，子目录文件依赖 `compile_flags.txt`；两文件勿删，改 uvprojx 后重跑脚本。来源：keil-clangd-setup 脚本执行输出（2026-12-17）。
+- clangd 聚合头提示（2026-12-17）：`app.c` 中 `#include "headline.h"` 被提示 `unused-includes`（`Included header headline.h is not used directly`）。`headline.h` 是纯聚合头、无自身声明，按参考工程做法给其每条 `#include` 加 `// IWYU pragma: export` 后消除；不要删除 .c 中的 `#include "headline.h"`。重跑 `keil-clangd-setup` 结果 `STATUS=GENERATED+VERIFIED scope=clangd-config`，`.clangd` / `compile_flags.txt` 内容与上一版一致（`.bak` 被 gitignore 的 `*.bak` 忽略）。
+- 当前构建（2026-12-17 00:13）：`main.c` 接入 `headline.h` + `app_init()` 后 Keil 增量构建 0 Error / 0 Warning；Code=44592 B、RO=752 B、RW=16 B、ZI=5080 B（Flash ≈44.3 KB，占 128 KB 35%）。来源：`MDK-ARM/.../four-wheel-drive_electromagnetic_car.build_log.htm`。
 
 ## 文档口径
 

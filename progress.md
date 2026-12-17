@@ -21,7 +21,10 @@
 - 目标：精简模块划分 / 已完成：`ctrl_speed` 与 `ctrl_steer` 合并为 `ctrl.c/.h`；`menu` 改为 `screen.c/.h`（屏幕显示，非仅菜单）；`headline.h`、文档与计划同步；共 29 文件，armclang 语法检查通过 / 剩余：Keil 挂载与模块实现
 - 目标：将 `code/` 挂入 Keil 工程并验证编译 / 已完成：Keil 工程新增 `code` 组（29 文件）、IncludePath 末尾追加 `..\code`；2026-12-16 23:52 重建全部源码 0 Error / 0 Warning（Code=44150 B）；uvprojx/uvoptx 同步更新；文档与计划同步 / 剩余：`main.c` 接入 app 入口与各模块实现
 - 目标：修复 VS Code clangd 误报 / 已完成：用 `keil-clangd-setup` 按 uvprojx 生成 `.clangd` 与 `compile_flags.txt`（含 `code` 路径、3 宏、ARM GCC newlib），`clangd --check` 通过（STATUS=GENERATED+VERIFIED）；文档与计划同步 / 剩余：`main.c` 接入 app 入口与各模块实现
+- 目标：实现 `app.c` 初始化序列 / 已完成：`app_init` 按 参数表→调试串口→480 MHz 时钟自检→按键/编码器/电磁/IMU/屏/显示/控制→电机→启动 TIM6 1 kHz 中断 顺序调用各模块；用户改为单行 `if` 风格并保留；armclang/clangd 检查通过 / 剩余：`main.c` 接 `app_main` 与各模块实现
+- 目标：接入 `main.c` 并验证编译 / 已完成：用户已在 `Core/Src/main.c` USER CODE 区加入 `#include "headline.h"` 与 `app_init()`；2026-12-17 00:13 Keil 增量构建 0 Error / 0 Warning（Code=44592 B、RO=752 B、RW=16 B、ZI=5080 B）/ 剩余：`app_main()` 接入主循环与模块实现
+- 目标：处理 clangd 聚合头提示并重跑配置脚本 / 已完成：`headline.h` 每条 include 加 `// IWYU pragma: export`，消除 `app.c` 的 unused-includes 提示；重跑 `keil-clangd-setup` 得到 `STATUS=GENERATED+VERIFIED scope=clangd-config`，配置与上一版一致（`.bak` 已被 gitignore）/ 剩余：模块实现
 
 ## 当前阶段复述
 
-- 目标：完成 CubeMX 配置、文档同步、目录整理并建立完整代码框架 / 已完成：配置、代码生成、编译通过、文档同步与重组、git 提交、`code/` 14 模块骨架（29 文件）挂入 Keil 编译通过、clangd 配置生成与验证 / 剩余：`main.c` 接入 app 入口与模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测
+- 目标：完成 CubeMX 配置、文档同步、代码框架与初始化接入 / 已完成：外设配置、文档重组、`code/` 14 模块框架挂 Keil、clangd 配置、`app_init` 实现并接入 `main.c`（2026-12-17 00:13 构建 0 Error / 0 Warning，Code=44592 B）/ 剩余：`app_main()` 接入主循环与模块实现，硬件到货后按 `docs/软件配置方案.md` 第 6 节实测
