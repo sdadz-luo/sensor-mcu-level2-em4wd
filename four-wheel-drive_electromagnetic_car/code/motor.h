@@ -3,7 +3,7 @@
 
 /**
   * @file    motor.h
-  * @brief   TB6612 四路电机驱动：TIM1 PWM（PE9/PE11/PE13/PE14，17 kHz）+
+  * @brief   TB6612 四路电机驱动：TIM1 PWM（PE9/PE11/PE13/PE14，16 kHz）+
   *          方向 GPIO（PD3–PD10）+ STBY（PD11）
   * @author  sdadz-luo
   */
@@ -22,8 +22,12 @@ typedef enum
 /* 初始化：方向脚低、STBY 拉高、启动四路 PWM（占空比 0） */
 void motor_init(void);
 
-/* 设置占空比：duty ∈ [-1.0, 1.0]，正值为正转；内部换算方向脚与 CCR */
-void motor_set_duty(MotorId id, float duty);
+/* TIM1 PWM 周期计数 ARR+1 = 15000（16 kHz）；85% 占空比上限 = 12750 计数 */
+#define MOTOR_PWM_MAX 12750U
+
+/* 设置 PWM 输出：pwm 为带符号 CCR 值（正值为正转、负值为反转，|pwm| 直接作为比较值；
+   0–15000 对应 0–100% 占空比）；驱动内限幅到 ±MOTOR_PWM_MAX（85% 占空比） */
+void motor_set_pwm(MotorId id, float pwm);
 
 /* 四路 PWM 清零停止 */
 void motor_stop_all(void);

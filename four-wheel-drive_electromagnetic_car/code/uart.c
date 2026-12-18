@@ -27,7 +27,6 @@ static volatile uint16_t s_rx_head;
 static volatile uint16_t s_rx_tail;
 
 static uint8_t s_rx_byte; /* HAL_UART_Receive_IT 的单字节落点 */
-static bool s_uart_ready;
 
 /* 启动一段连续发送：调用者须已关中断，或处于 USART1 中断上下文 */
 static void uart_tx_start_locked(void)
@@ -65,7 +64,6 @@ void uart_init(void)
     s_tx_busy = false;
     s_rx_head = 0U;
     s_rx_tail = 0U;
-    s_uart_ready = true;
     uart_rx_arm();
 }
 
@@ -79,7 +77,6 @@ bool uart_send_bytes(const uint8_t *data, uint16_t len)
     uint16_t new_head;
     uint32_t primask;
 
-    if (!s_uart_ready || (data == NULL)) return false;
     if (len == 0U) return true;
 
     /* 读取 head/tail 快照；ISR 只推进 tail（释放空间），快照偏保守安全 */
@@ -109,8 +106,6 @@ bool uart_send_bytes(const uint8_t *data, uint16_t len)
 uint16_t uart_read_bytes(uint8_t *out, uint16_t max_len)
 {
     uint16_t count = 0U;
-
-    if (out == NULL) return 0U;
 
     while ((count < max_len) && (s_rx_tail != s_rx_head))
     {

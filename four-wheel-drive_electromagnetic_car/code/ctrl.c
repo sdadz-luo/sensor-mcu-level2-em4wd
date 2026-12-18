@@ -58,8 +58,6 @@ void ctrl_get_debug(CtrlDebug *out)
 {
     uint32_t primask;
 
-    if (out == NULL) return;
-
     primask = __get_PRIMASK();
     __disable_irq();
     *out = s_ctrl_debug;

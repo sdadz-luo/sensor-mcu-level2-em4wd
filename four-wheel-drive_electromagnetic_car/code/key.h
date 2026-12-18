@@ -45,7 +45,6 @@ struct keys
 
 extern struct keys key[KEY_COUNT];
 
-void key_init(void);
 void key_read(void);
 
 #endif /* KEY_H */

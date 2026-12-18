@@ -21,27 +21,16 @@ typedef struct
 #define KEY_PIN_2  {GPIOE, GPIO_PIN_4}  /* key[2] 左 */
 #define KEY_PIN_3  {GPIOE, GPIO_PIN_5}  /* key[3] 右 */
 
-/* 引脚显式配为上拉输入（CubeMX 已配置，这里再配一次使模块自包含） */
-static inline void key_gpio_init(key_pin_t pin)
-{
-    GPIO_InitTypeDef init = {0};
-
-    init.Pin = pin.pin;
-    init.Mode = GPIO_MODE_INPUT;
-    init.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(pin.port, &init);
-}
-
 /* 返回引脚电平：0=按下，1=松开（上拉输入，低电平有效） */
 static inline bool key_gpio_read(key_pin_t pin)
 {
     return (bool)HAL_GPIO_ReadPin(pin.port, pin.pin);
 }
 
-#define KEY_GPIO_INIT(p)  key_gpio_init(p)
-#define KEY_GPIO_READ(p)  key_gpio_read(p)
+#define KEY_GPIO_READ(p) key_gpio_read(p)
 
-/* 引脚映射表（索引与 key[] 对应：0 上、1 下、2 左、3 右） */
+/* 引脚映射表（索引与 key[] 对应：0 上、1 下、2 左、3 右；
+   上拉输入由 CubeMX MX_GPIO_Init 配置） */
 static const key_pin_t key_pins[KEY_COUNT] = {
     KEY_PIN_0, KEY_PIN_1, KEY_PIN_2, KEY_PIN_3
 };
@@ -51,14 +40,6 @@ struct keys key[KEY_COUNT] = {0};
 /* 计时阈值换算为扫描周期数 */
 #define LONG_PRESS_CYCLES    ((uint16_t)(KEY_LONG_PRESS_MS / KEY_SCAN_PERIOD_MS))
 #define DOUBLE_WINDOW_CYCLES ((uint16_t)(KEY_DOUBLE_WINDOW_MS / KEY_SCAN_PERIOD_MS))
-
-void key_init(void)
-{
-    for (uint32_t i = 0U; i < KEY_COUNT; i++)
-    {
-        KEY_GPIO_INIT(key_pins[i]);
-    }
-}
 
 void key_read(void)
 {

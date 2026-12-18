@@ -98,7 +98,6 @@ void app_init(void)
     if (HAL_RCC_GetSysClockFreq() != APP_SYS_CLK_HZ) Error_Handler();
 
     /* 输入、传感器、显示与控制模块（各模块内部调用 HAL 完成外设启动） */
-    key_init();
     encoder_init();
     em_track_init();
     imu963ra_init();

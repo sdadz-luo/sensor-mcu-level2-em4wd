@@ -24,17 +24,19 @@ typedef enum
     EM_CH_3      /* Rank4：PA5 / INP19 */
 } EmTrackChannel;
 
-/* 初始化：ADC 校准与首轮采样准备（ADC1 已由 CubeMX 配置） */
+/* 初始化：ADC 偏移 + 线性度硬件校准（ADC1 已由 CubeMX 配置，校准失败进 Error_Handler） */
 void em_track_init(void);
 
-/* 5 ms（200 Hz）调用：软件触发 ADC 采集四通道一次并更新归一化结果 */
+/* 5 ms（200 Hz）调用：软件触发 ADC 采集四通道一次并更新归一化横偏结果 */
 void em_track_update(void);
 
 /* 取最近一次四通道原始 ADC 值（16 位，按 Rank 顺序写入 raw）
    成功返回 true；尚无有效采样时返回 false 且不改写 raw */
 bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
 
-/* 横偏量 err ∈ [-1.0, 1.0]（正负方向由安装极性与标定确定） */
+/* 取最近一次 update 的横偏量 err = (组 A − 组 B) / (组 A + 组 B)，范围 [-1.0, 1.0]；
+   组 A = CH0 + CH1、组 B = CH2 + CH3（逻辑 Rank 分组，不预设物理左右/极性，
+   装车标定后由参数表映射）；尚无有效采样或总幅值为 0 时返回 0 */
 float em_track_get_error(void);
 
 #endif /* EM_TRACK_H */

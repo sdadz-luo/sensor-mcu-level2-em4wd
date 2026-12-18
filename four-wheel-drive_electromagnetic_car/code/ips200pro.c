@@ -129,13 +129,9 @@ static uint8_t ips200pro_crc8(const uint8_t *data, uint32_t length)
 }
 #endif
 
-/* 阻塞发送一段字节；调用方负责片选，长度受 HAL 16 位计数器限制 */
+/* 阻塞发送一段字节；调用方负责片选 */
 static bool ips200pro_spi_send(const uint8_t *data, uint32_t length)
 {
-    if ((data == NULL) || (length == 0U) || (length > (uint32_t)UINT16_MAX))
-    {
-        return false;
-    }
     return HAL_SPI_Transmit(&hspi3, data, (uint16_t)length, IPS200PRO_SPI_TIMEOUT_MS) == HAL_OK;
 }
 
@@ -154,14 +150,6 @@ static bool ips200pro_send_packet(uint8_t cmd1, uint8_t cmd2, uint8_t widget_id,
     uint8_t frame[IPS200PRO_HEADER_BYTES + IPS200PRO_FIXED_MAX_BYTES];
 
     if (fixed_len > IPS200PRO_FIXED_MAX_BYTES)
-    {
-        return false;
-    }
-    if ((fixed_len > 0U) && (fixed == NULL))
-    {
-        return false;
-    }
-    if ((payload_len > 0U) && (payload == NULL))
     {
         return false;
     }

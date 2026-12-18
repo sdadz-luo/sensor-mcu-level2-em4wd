@@ -9,16 +9,18 @@
 
 typedef struct
 {
-    float cruise_speed_mps; /* 直道巡航速度 m/s */
+    float cruise_speed_mps; /* 直道巡航速度 m/s（进入速度环前换算为 5 ms 原始计数） */
     float turn_speed_mps;   /* 弯道/直角弯速度 m/s */
 
     /* 速度环：增量式 PID，5 ms（200 Hz）周期整定；增益按每次调用计；
+       PID 误差用编码器 5 ms 原始计数增量（目标 m/s 已按 CTRL_COUNTS_PER_MPS 换算），
+       输出直接为 PWM 比较值（CCR 计数，±12750 = 85% 占空比）；
        输出限幅同时起抗积分饱和作用，无独立积分限幅 */
     float speed_kp;         /* 比例增益 */
     float speed_ki;         /* 积分增益 */
     float speed_kd;         /* 微分增益 */
-    float speed_out_limit;  /* 输出限幅：占空比（-1.0 ~ 1.0，对称） */
-    float speed_dead;       /* 误差死区：|err| ≤ dead 时保持上次输出，≤ 0 表示不启用 */
+    float speed_out_limit;  /* 输出限幅：PWM 比较值（±12750 = 85% 占空比，对称） */
+    float speed_dead;       /* 误差死区：|err| ≤ dead（计数/5 ms）时保持上次输出，≤ 0 表示不启用 */
 
     /* 转向环：双PD，10 ms（100 Hz）周期整定；增益按每次调用计。
        kp/kp2/kd 作用在归一化横偏 err ∈ [-1, 1] 上，

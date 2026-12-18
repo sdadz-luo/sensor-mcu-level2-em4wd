@@ -20,8 +20,7 @@
 #define VOFA_FRAME_LEN(ch_count) ((uint16_t)(ch_count) * VOFA_FLOAT_BYTES + VOFA_TAIL_BYTES)
 
 /* 组帧：count 路 float 小端写入 out（容量须 ≥ VOFA_FRAME_LEN(count)），
-   帧尾 0x00 0x00 0x80 0x7F，返回帧长；只做字节转换，不碰 IO。
-   channels/out 为 NULL 或 count 为 0 时返回 0 */
+   帧尾 0x00 0x00 0x80 0x7F，返回帧长；只做字节转换，不碰 IO */
 uint16_t vofa_pack_frame(const float *channels, uint8_t count, uint8_t *out);
 
 /* 组帧并经 USART1 发送：发送缓冲放不下整帧时整帧丢弃（不阻塞、不发半帧） */

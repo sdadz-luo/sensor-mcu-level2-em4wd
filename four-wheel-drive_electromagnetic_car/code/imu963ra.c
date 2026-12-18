@@ -90,8 +90,6 @@ static bool imu963ra_read_regs(uint8_t reg, uint8_t *data, uint16_t length)
     uint8_t rx[IMU963RA_SPI_MAX_BYTES];
     HAL_StatusTypeDef status;
 
-    if ((data == NULL) || (length == 0U) || (length > IMU963RA_RAW_BYTES)) return false;
-
     tx[0] = (uint8_t)(reg | IMU963RA_SPI_READ_FLAG); /* bit7=1：读 */
 
     HAL_GPIO_WritePin(IMU963RA_CS_PORT, IMU963RA_CS_PIN, GPIO_PIN_RESET);
@@ -157,7 +155,6 @@ bool imu963ra_read(float acc_g[3], float gyro_dps[3])
     uint8_t raw[IMU963RA_RAW_BYTES];
     uint8_t i;
 
-    if ((acc_g == NULL) || (gyro_dps == NULL)) return false;
     if (!s_imu963ra_ready) return false;
 
     /* 一次突发读完陀螺与加速度：两帧属于同一采样时刻，避免拆成两次传输产生时间差 */

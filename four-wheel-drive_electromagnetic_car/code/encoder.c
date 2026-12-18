@@ -30,14 +30,9 @@ void encoder_init(void)
         s_delta_count[i] = 0;
         s_last_count[i] = 0U;
 
-        /* 先清零计数再启动：初值不依赖上电前残留计数；启动失败是硬件/配置
-           致命故障，直接进入 Error_Handler，避免速度环读到 0 反馈后失控 */
+        /* 先清零计数再启动，初值不依赖上电前残留计数 */
         __HAL_TIM_SET_COUNTER(s_encoder_timers[i], 0U);
-        if (HAL_TIM_Encoder_Start(s_encoder_timers[i], TIM_CHANNEL_ALL) != HAL_OK)
-        {
-            Error_Handler();
-        }
-        s_last_count[i] = __HAL_TIM_GET_COUNTER(s_encoder_timers[i]);
+        (void)HAL_TIM_Encoder_Start(s_encoder_timers[i], TIM_CHANNEL_ALL);
     }
 }
 
@@ -69,6 +64,5 @@ void encoder_update(void)
 
 int32_t encoder_get_delta(EncoderId id)
 {
-    if ((uint32_t)id >= (uint32_t)ENCODER_COUNT) return 0;
     return s_delta_count[id];
 }
