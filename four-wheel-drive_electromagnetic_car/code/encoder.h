@@ -27,8 +27,8 @@ void encoder_init(void);
 /* 5 ms 周期调用（TIM6 每拍）：读取计数增量（原始计数，不做速度换算） */
 void encoder_update(void);
 
-/* 取最近一次 update 的计数增量（单位：计数/5 ms；正负对应轮子正反转；
-   非法 id 返回 0）。霍尔 13 ppr × TI12 四倍频 × 1:30 = 1560 计数/车轮转，
+/* 取最近一次 update 的计数增量（单位：计数/5 ms；正负对应计数增减方向，正方向装车标定；
+   id 须为有效 EncoderId）。霍尔 13 ppr × TI12 四倍频 × 1:30 = 1560 计数/车轮转，
    5 ms 满速增量约 48 计数 */
 int32_t encoder_get_delta(EncoderId id);
 

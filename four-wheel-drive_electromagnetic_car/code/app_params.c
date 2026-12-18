@@ -62,6 +62,9 @@ typedef struct
     uint32_t pad[6];
 } AppParamsRecord;
 
+/* 记录布局必须正好 64 B（2 个 32 B Flash word），改字段时编译期报错 */
+typedef char app_params_record_size_check[(sizeof(AppParamsRecord) == APP_FLASH_RECORD_BYTES) ? 1 : -1];
+
 AppParams g_app_params;
 
 /* Flash 日志区运行时状态（app_params_init 扫描后更新，仅 RAM） */
@@ -229,6 +232,7 @@ bool app_params_save(void)
     uint32_t address;
     uint32_t primask;
     bool ok;
+    bool program_attempted = false;
 
     if (s_next_slot >= APP_FLASH_SLOT_COUNT) return false;
 
@@ -252,6 +256,7 @@ bool app_params_save(void)
     ok = (HAL_FLASH_Unlock() == HAL_OK);
     if (ok)
     {
+        program_attempted = true;
         ok = app_params_program_flashword(address, (const uint32_t *)&record);
         if (ok)
         {
@@ -263,8 +268,9 @@ bool app_params_save(void)
     __set_PRIMASK(primask);
     if (!ok)
     {
-        /* 只要进入了编程流程，该槽可能已被写过，跳过避免下次重复写脏槽 */
-        if (s_next_slot < APP_FLASH_SLOT_COUNT) s_next_slot++;
+        /* 进入编程流程后该槽可能已被写过，跳过避免下次重复写脏槽；
+           仅解锁失败时槽仍为空，不浪费槽位 */
+        if (program_attempted && (s_next_slot < APP_FLASH_SLOT_COUNT)) s_next_slot++;
         return false;
     }
 

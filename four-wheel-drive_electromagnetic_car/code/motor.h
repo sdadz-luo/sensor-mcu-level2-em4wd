@@ -25,8 +25,9 @@ void motor_init(void);
 /* TIM1 PWM 周期计数 ARR+1 = 15000（16 kHz）；85% 占空比上限 = 12750 计数 */
 #define MOTOR_PWM_MAX 12750U
 
-/* 设置 PWM 输出：pwm 为带符号 CCR 值（正值为正转、负值为反转，|pwm| 直接作为比较值；
-   0–15000 对应 0–100% 占空比）；驱动内限幅到 ±MOTOR_PWM_MAX（85% 占空比） */
+/* 设置 PWM 输出：id 须为有效 MotorId（FL/FR/BL/BR）；pwm 为带符号 CCR 值
+   （正值为正转、负值为反转，|pwm| 直接作为比较值；0–15000 对应 0–100% 占空比）；
+   驱动内限幅到 ±MOTOR_PWM_MAX（85% 占空比） */
 void motor_set_pwm(MotorId id, float pwm);
 
 /* 四路 PWM 清零停止 */

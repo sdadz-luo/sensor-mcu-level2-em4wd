@@ -4,8 +4,9 @@
 /**
   * @file    key.h
   * @brief   按键扫描模块（源自知识库 模块/按键扫描.md）：四键状态机扫描，支持单击、双击、长按。
-  *          消抖依赖固定调用周期 KEY_SCAN_PERIOD_MS（由 app_main 时间片保证 10 ms），
-  *          不占用定时器或中断；GPIO 移植层（PE2 上 / PE3 下 / PE4 左 / PE5 右，上拉低有效）见 key.c 顶部。
+  *          长按/双击计时按固定调用周期 KEY_SCAN_PERIOD_MS（app_main 10 ms 时间片）换算，
+  *          电气消抖由硬件 RC 滤波承担（见 主板设计方案 4.6），不占用定时器或中断；
+  *          GPIO 移植层（PE2 上 / PE3 下 / PE4 左 / PE5 右，上拉低有效）见 key.c 顶部。
   * @author  sdadz-luo
   */
 

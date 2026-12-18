@@ -54,6 +54,11 @@ void ctrl_release_stop(void)
     s_stop_latched = false;
 }
 
+bool ctrl_is_stopped(void)
+{
+    return s_stop_latched;
+}
+
 void ctrl_get_debug(CtrlDebug *out)
 {
     uint32_t primask;

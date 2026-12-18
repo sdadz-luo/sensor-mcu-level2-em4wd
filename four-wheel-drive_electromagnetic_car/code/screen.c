@@ -396,7 +396,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
             {
                 bool saved = app_params_save();
                 snprintf(screen_menu_status, sizeof(screen_menu_status), "%s",
-                         saved ? "已保存到Flash" : "保存失败(日志满)");
+                         saved ? "已保存到Flash" : "保存失败(日志满/写错)");
                 screen_menu_dirty = true;
             }
             else if (screen_menu_cursor == 1U)

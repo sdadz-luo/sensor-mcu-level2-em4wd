@@ -1,10 +1,13 @@
 #ifndef CTRL_H
 #define CTRL_H
 
+#include <stdbool.h>
+
 /**
   * @file    ctrl.h
   * @brief   控制层：四轮速度增量式 PID 环（5 ms，目标 m/s 换算为 5 ms 原始计数增量后计算，
-  *          输出直接为 PWM 比较值）与双PD 转向环（10 ms，差速分配 + 赛道元素状态机）
+  *          输出直接为 PWM 比较值）与双PD 转向环（10 ms，差速分配 + 赛道元素状态机）。
+  *          当前 ctrl.c 为框架占位：仅停车锁存/解除与诊断快照可用，PID/转向/状态机待实现
   * @author  sdadz-luo
   */
 
@@ -59,8 +62,11 @@ TrackElement ctrl_steer_get_element(void);
    PWM 0 并跳过控制；锁存保持到 ctrl_release_stop() 被本地按键/屏幕调用 */
 void ctrl_request_stop(void);
 
-/* 解除停车锁存（仅本地按键/屏幕菜单调用，串口命令不调用） */
+/* 解除停车锁存（供后续本地按键/屏幕/正式仪表盘调用；串口命令不调用） */
 void ctrl_release_stop(void);
+
+/* 查询停车锁存状态（TIM6 控制中断据此在停车时跳过电磁采样与转向更新） */
+bool ctrl_is_stopped(void);
 
 /* 拷贝诊断快照（主循环调用；内部短临界区保证 8 个 float 来自同一控制拍） */
 void ctrl_get_debug(CtrlDebug *out);
