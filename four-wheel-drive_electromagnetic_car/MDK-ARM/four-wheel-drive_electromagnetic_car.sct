@@ -1,0 +1,17 @@
+; STM32H750VBT6 128 KB Flash 布局：
+;   0x08000000 - 0x0801BFFF：固件代码/常量（112 KB 上限，超界链接报错）
+;   0x0801C000 - 0x0801FFFF：app_params 参数追加日志区（16 KB，不参与链接）
+; 内部 Flash 编程函数放 AXI SRAM（.ramfunc），避免单 bank 取指冲突
+
+LR_IROM1 0x08000000 0x0001C000  {
+  ER_IROM1 0x08000000 0x0001C000  {
+    *.o (RESET, +First)
+    *(InRoot$$Sections)
+    .ANY (+RO)
+    .ANY (+XO)
+  }
+  RW_IRAM2 0x24000000 0x00080000  {
+    *(.ramfunc)
+    .ANY (+RW +ZI)
+  }
+}

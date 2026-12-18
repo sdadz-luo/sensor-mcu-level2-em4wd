@@ -56,10 +56,11 @@
 | 37 | 全面审查精简不必要防御（用户 2026-12-18 指示）：清理 encoder/em_track/imu963ra/vofa/uart/key/ips200pro/ctrl/motor 中必然成立或重复的检查（id 越界、NULL、length、差和比限幅、重复空帧、重复 GPIO 上拉重配 `key_init`、私有 spi_send 校验、switch default 等），保留缓冲区与协议上限、硬件传输返回检查及关键初始化自检；同步 `CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=65944 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.3 KB），clangd `--check` 0 errors | **Status:** complete |
 | 38 | 统一速度/输出量纲并恢复 motor switch（用户 2026-12-18 指示）：`ctrl.h` 定义 `CTRL_COUNTS_PER_MPS=29.21f`（目标 m/s → 5 ms 原始计数增量，PID 误差用计数/5 ms；输出直接 PWM 比较值 ±12750，不限 ±1），`ctrl.h`/`app_params.h` 注释同步；`motor.c` 通道分派恢复 switch-case 并保留 default；同步方案 v0.15、主板 v0.15、软件配置 v0.12（重新生成 docx）与三文件；Keil `-j0` 0 Error / 0 Warning（Code=65944 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.3 KB），clangd `--check` 0 errors | **Status:** complete |
 | 39 | 文档与工作区整理（用户 2026-12-18 指示）：`CLAUDE.md` 五节补全当前编码器/电机/速度量纲/ADC 接口口径；方案 6 节目录注释同步实际驱动职责并升 v0.16、主板 v0.16、软件配置 v0.13（重新生成三份 docx）、`docs/任务书缺口清单.md` 编码器措辞更新；清理 `.tmp` 中间文件（保留目录）；三文件更新版本与构建记录，待提交 | **Status:** complete |
+| 40 | 极简参数菜单 + 内部 Flash 追加日志保存（用户 2026-12-18 确认）：W25Q64 因核心板固定接 PD11/PD12/PD13/PE2 与现有引脚冲突且板已开不可用；改用 H750 内部 128 KB 扇区末尾 16 KB（0x0801C000–0x0801FFFF）只追加不擦除日志：记录 64 B（16 B 头 magic/version/size/seq/CRC32 + 24 B 六个 float：cruise/turn/steer_kp/kp2/kd/kd2），256 槽；自定义 scatter（IROM1 0x1C000、`.ramfunc` 放 AXI SRAM 0x24000000）使 Flash word 编程函数在 RAM 执行；`app_params_init/save/restore_defaults` + `screen_menu()` 上电阻塞菜单（主菜单/速度参数/转向环/系统，按键上/下直觉方向）；`app_init` 在 `screen_init` 后调用菜单；同步方案 v0.17、主板 v0.17、软件配置 v0.14、任务书缺口清单、CLAUDE、README 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=71024 B、RO=1284 B、RW=16 B、ZI=6108 B ≈ 70.6 KB），clangd `--check` 0 errors | **Status:** complete |
 
 ## 下一步
 
-1. 按模块实现 `code/` 其余模块（`ctrl`、屏幕菜单/仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动、四路编码器计数驱动（原始计数，霍尔 13 ppr）、电磁四通道采样与横偏解算、TB6612 四路电机驱动已落；屏幕菜单（调参）待实现。
+1. 按模块实现 `code/` 其余模块（`ctrl` 控制环、正式仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、上电参数菜单与内部 Flash 保存、双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动、四路编码器计数驱动（原始计数，霍尔 13 ppr）、电磁四通道采样与横偏解算、TB6612 四路电机驱动已落；正式仪表盘待实现。
 2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测（含无线 DAP 串口透传与 VOFA+ 波形），只把最终状态写入文档（不记录历史）。
 3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
 4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
