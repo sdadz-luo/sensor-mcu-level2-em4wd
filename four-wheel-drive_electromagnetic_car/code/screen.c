@@ -1,6 +1,6 @@
 /**
   * @file    screen.c
-  * @brief   屏幕：IPS200PRO 自检/状态页 + 上电阻塞式极简参数菜单
+  * @brief   屏幕：IPS200PRO 自检/状态页 + 主循环阻塞式极简参数菜单
   *          （直道/弯道速度与转向环 KP/KP2/KD/KD2，可保存到内部 Flash 日志；
   *          传感器数据只读页显示编码器与电磁的原始/处理值）
   * @author  sdadz-luo
@@ -74,26 +74,26 @@ static uint16_t screen_create_label(uint8_t row)
     return ips200pro_label_create(SCREEN_LABEL_X, y, SCREEN_LABEL_WIDTH, SCREEN_LABEL_HEIGHT);
 }
 
-void screen_init(void)
+bool screen_init(void)
 {
     screen_ready = false;
 
     if (!ips200pro_set_direction(IPS200PRO_PORTRAIT))
     {
-        return;
+        return false;
     }
     if (!ips200pro_set_backlight(SCREEN_BACKLIGHT))
     {
-        return;
+        return false;
     }
     if (!ips200pro_page_set_title_position_width(IPS200PRO_TITLE_TOP, SCREEN_TITLE_THICKNESS))
     {
-        return;
+        return false;
     }
     screen_page_main = ips200pro_page_create("IPS200PRO 自检");
     if (screen_page_main == 0U)
     {
-        return;
+        return false;
     }
 
     screen_label_status = screen_create_label(0U);
@@ -103,25 +103,31 @@ void screen_init(void)
     if ((screen_label_status == 0U) || (screen_label_cn == 0U) ||
         (screen_label_refresh == 0U) || (screen_label_uptime == 0U))
     {
-        return;
+        return false;
     }
 
     if (!ips200pro_set_color(screen_label_status, COLOR_FOREGROUND, SCREEN_COLOR_OK))
     {
-        return;
+        return false;
     }
     if (!ips200pro_label_show_string(screen_label_status, "驱动自检 OK"))
     {
-        return;
+        return false;
     }
     if (!ips200pro_label_show_string(screen_label_cn, "中文显示：速度 / 电磁 / 模式"))
     {
-        return;
+        return false;
     }
 
     screen_refresh_count = 0U;
     screen_ready = true;
     screen_update();
+    return screen_ready;
+}
+
+bool screen_is_ready(void)
+{
+    return screen_ready;
 }
 
 void screen_update(void)
@@ -525,6 +531,12 @@ static bool screen_menu_create(void)
 {
     uint8_t i;
 
+    /* 页面与标签只在首次进入时创建；上电菜单退出后再次进入直接复用，避免耗尽屏内组件上限 */
+    if (screen_menu_page != 0U)
+    {
+        return ips200pro_page_switch(screen_menu_page, PAGE_ANIM_OFF);
+    }
+
     screen_menu_page = ips200pro_page_create("参数设置");
     if (screen_menu_page == 0U) return false;
 
@@ -584,13 +596,7 @@ void screen_menu(void)
 
         if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
         {
-            /* 菜单阶段 TIM6 尚未启动：在主循环中按节拍手动驱动采样，
-               encoder_update 每 5 ms（增量即 5 ms 计数增量），
-               em_track_update 每 10 ms；总延时 10 ms 与按键扫描周期一致 */
-            encoder_update();
-            HAL_Delay(5U);
-            encoder_update();
-            em_track_update();
+            /* 菜单只在主循环中运行（TIM6 已启动）：采样由 TIM6 中断持续更新，本页仅周期刷新显示 */
             if (screen_menu_dirty ||
                 ((HAL_GetTick() - sensor_tick) >= SCREEN_SENSOR_REFRESH_MS))
             {
@@ -598,20 +604,18 @@ void screen_menu(void)
                 screen_menu_dirty = false;
                 sensor_tick = HAL_GetTick();
             }
-            HAL_Delay(5U);
         }
-        else
+        else if (screen_menu_dirty)
         {
-            if (screen_menu_dirty)
-            {
-                screen_menu_draw();
-                screen_menu_dirty = false;
-            }
-            HAL_Delay(KEY_SCAN_PERIOD_MS);
+            screen_menu_draw();
+            screen_menu_dirty = false;
         }
+        HAL_Delay(KEY_SCAN_PERIOD_MS);
     }
 
 menu_exit:
+    /* 菜单均由停车锁存进入（上电初始或串口 stop）：选“开始运行”退出时解除停车并恢复控制/PWM */
+    ctrl_release_stop();
     (void)ips200pro_page_switch(screen_page_main, PAGE_ANIM_OFF);
     for (i = 0U; i < KEY_COUNT; i++)
     {

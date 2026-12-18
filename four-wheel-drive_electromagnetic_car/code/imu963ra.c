@@ -16,8 +16,9 @@
 #define IMU963RA_SPI_READ_FLAG 0x80U
 #define IMU963RA_SPI_ADDR_MASK 0x7FU
 
-/* 单次 SPI 传输超时（ms）：13 字节突发在 7.5 MHz 下约 15 µs，留足余量 */
-#define IMU963RA_SPI_TIMEOUT_MS 10U
+/* 单次 SPI 等待自旋上限（循环次数）：13 字节突发在 7.5 MHz 下约 15 µs，正常远低于该上限；
+   用固定自旋代替 HAL_GetTick 超时，TIM6 中断（SysTick 不推进）内调用也不会死等 */
+#define IMU963RA_SPI_SPIN_LIMIT 20000UL
 
 /* 初始化时序（沿用逐飞参考驱动） */
 #define IMU963RA_POWER_UP_DELAY_MS 10U /* 上电后等待内部电路启动 */
@@ -67,37 +68,103 @@
 /* 模块是否已初始化成功：写于初始化阶段（TIM6 启动前），此后只读 */
 static bool s_imu963ra_ready = false;
 
+/* 有界自旋等待 SPI2 状态标志：置位返回 true，超过自旋上限返回 false */
+static bool imu963ra_spi_wait_flag(uint32_t flag)
+{
+    uint32_t guard = IMU963RA_SPI_SPIN_LIMIT;
+
+    while ((hspi2.Instance->SR & flag) == 0U)
+    {
+        if (--guard == 0U) return false;
+    }
+    return true;
+}
+
+/* SPI2 全双工有界轮询收发：写 TSIZE → 使能并 CSTART → 逐字节等 TXP/RXP → 等 EOT；
+   不依赖 HAL_SPI 的 SysTick 超时（TIM6 中断内 SysTick 不推进），异常清标志并关闭 SPI 后返回 false */
+static bool imu963ra_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t length)
+{
+    uint16_t tx_index = 0U;
+    uint16_t rx_index = 0U;
+    bool ok = true;
+
+    MODIFY_REG(hspi2.Instance->CR2, SPI_CR2_TSIZE, length);
+    __HAL_SPI_ENABLE(&hspi2);
+    SET_BIT(hspi2.Instance->CR1, SPI_CR1_CSTART);
+
+    while (rx_index < length)
+    {
+        if ((tx_index < length) && imu963ra_spi_wait_flag(SPI_FLAG_TXP))
+        {
+            *((__IO uint8_t *)&hspi2.Instance->TXDR) = tx[tx_index];
+            tx_index++;
+        }
+        else
+        {
+            ok = false;
+            break;
+        }
+
+        if (imu963ra_spi_wait_flag(SPI_FLAG_RXP))
+        {
+            rx[rx_index] = *((__IO uint8_t *)&hspi2.Instance->RXDR);
+            rx_index++;
+        }
+        else
+        {
+            ok = false;
+            break;
+        }
+    }
+
+    if (ok && !imu963ra_spi_wait_flag(SPI_FLAG_EOT)) ok = false;
+    if (ok && ((hspi2.Instance->SR &
+                (SPI_FLAG_UDR | SPI_FLAG_OVR | SPI_FLAG_MODF | SPI_FLAG_FRE)) != 0U))
+    {
+        ok = false;
+    }
+
+    __HAL_SPI_CLEAR_EOTFLAG(&hspi2);
+    __HAL_SPI_CLEAR_TXTFFLAG(&hspi2);
+    __HAL_SPI_CLEAR_UDRFLAG(&hspi2);
+    __HAL_SPI_CLEAR_OVRFLAG(&hspi2);
+    __HAL_SPI_CLEAR_MODFFLAG(&hspi2);
+    __HAL_SPI_CLEAR_FREFLAG(&hspi2);
+    __HAL_SPI_DISABLE(&hspi2);
+    return ok;
+}
+
 /* 写单个寄存器：CS 低电平包住整帧，无论传输成败都恢复高电平 */
 static bool imu963ra_write_reg(uint8_t reg, uint8_t value)
 {
     uint8_t tx[2];
-    HAL_StatusTypeDef status;
+    uint8_t rx[2];
+    bool ok;
 
     tx[0] = (uint8_t)(reg & IMU963RA_SPI_ADDR_MASK); /* bit7=0：写 */
     tx[1] = value;
 
     HAL_GPIO_WritePin(IMU963RA_CS_PORT, IMU963RA_CS_PIN, GPIO_PIN_RESET);
-    status = HAL_SPI_Transmit(&hspi2, tx, 2U, IMU963RA_SPI_TIMEOUT_MS);
+    ok = imu963ra_spi_transfer(tx, rx, 2U);
     HAL_GPIO_WritePin(IMU963RA_CS_PORT, IMU963RA_CS_PIN, GPIO_PIN_SET);
 
-    return status == HAL_OK;
+    return ok;
 }
 
 /* 连续读寄存器：单帧内完成地址字节 + 数据字节，依赖 CTRL3_C.IF_INC=1 地址自增 */
 static bool imu963ra_read_regs(uint8_t reg, uint8_t *data, uint16_t length)
 {
     uint8_t tx[IMU963RA_SPI_MAX_BYTES] = {0}; /* 地址字节之后的 0 仅用于产生读时钟 */
-    uint8_t rx[IMU963RA_SPI_MAX_BYTES];
-    HAL_StatusTypeDef status;
+    uint8_t rx[IMU963RA_SPI_MAX_BYTES] = {0};
+    bool ok;
 
     tx[0] = (uint8_t)(reg | IMU963RA_SPI_READ_FLAG); /* bit7=1：读 */
 
     HAL_GPIO_WritePin(IMU963RA_CS_PORT, IMU963RA_CS_PIN, GPIO_PIN_RESET);
-    status = HAL_SPI_TransmitReceive(&hspi2, tx, rx, (uint16_t)(1U + length),
-                                     IMU963RA_SPI_TIMEOUT_MS);
+    ok = imu963ra_spi_transfer(tx, rx, (uint16_t)(1U + length));
     HAL_GPIO_WritePin(IMU963RA_CS_PORT, IMU963RA_CS_PIN, GPIO_PIN_SET);
 
-    if (status != HAL_OK) return false;
+    if (!ok) return false;
 
     memcpy(data, &rx[1], length);
     return true;

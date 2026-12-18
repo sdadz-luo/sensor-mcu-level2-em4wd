@@ -88,6 +88,8 @@ static void app_cmd_poll(void)
   */
 void app_init(void)
 {
+    bool screen_ok = false;
+
     /* 参数表先行，各模块 init 可取默认参数 */
     app_params_init();
 
@@ -102,13 +104,10 @@ void app_init(void)
     em_track_init();
     imu963ra_init();
     /* 屏幕为调试外设：初始化只校验 SPI 发送链路，失败不影响其余模块启动；
-       屏幕初始化成功后进入上电阻塞式参数菜单（此时电机未使能、TIM6 未启动） */
-    if (ips200pro_init())
-    {
-        screen_init();
-        screen_menu();
-    }
+       屏幕可用时上电先置停车锁存，由主循环进入参数菜单，选“开始运行”后放行 */
+    if (ips200pro_init()) screen_ok = screen_init();
     ctrl_init();
+    if (screen_ok) ctrl_request_stop();
 
     /* 执行机构最后使能：PWM 初始占空比 0 */
     motor_init();
@@ -118,8 +117,8 @@ void app_init(void)
 }
 
 /**
-  * @brief  主循环慢速任务：按键扫描（10 ms）、屏幕刷新（20 Hz）、
-  *         串口命令解析与 VOFA 波形发送（100 Hz）
+  * @brief  主循环：停车时进入参数菜单；否则按时间片执行慢速任务
+  *         （按键扫描 10 ms、屏幕刷新 20 Hz、串口命令解析与 VOFA 波形发送 100 Hz）
   * @note   采样、解算与控制全部在 TIM6 5 ms 中断内完成；
   *         每次 while(1) 调一次，按 HAL_GetTick 时间片分频，不做阻塞延时
   */
@@ -129,6 +128,14 @@ void app_main(void)
     static uint32_t screen_last_ms = 0U; /* 上次屏幕刷新时刻（ms） */
     static uint32_t debug_last_ms = 0U;  /* 上次串口任务时刻（ms） */
     uint32_t now_ms = HAL_GetTick();
+
+    /* 停车锁存（上电初始或串口 stop）且屏幕可用：进入阻塞式参数菜单；
+       菜单期间 TIM6 保持采样，选“开始运行”退出时由 screen_menu() 解除停车锁存 */
+    if (ctrl_is_stopped() && screen_is_ready())
+    {
+        screen_menu();
+        return;
+    }
 
     /* 用无符号差值判断周期：HAL_GetTick 约 49.7 天回绕后仍正确，无需清零 */
     if (now_ms - key_last_ms >= KEY_SCAN_PERIOD_MS)

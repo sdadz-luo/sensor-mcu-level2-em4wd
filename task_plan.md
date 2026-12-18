@@ -66,9 +66,11 @@
 | 46 | 停车仅停控制/PWM、删除位置式 PID、传感器数据页与参数唯一源（用户 2026-12-18 指示）：`isr.c` 编码器与电磁采样始终运行，停车锁存仅跳过 `ctrl_steer_update()` 与速度 PID 并输出 PWM 0；删除 `pid_pos_t`/`pid_pos_*`；`screen.c` 主菜单增至 5 项并新增“传感器数据”只读页（编码器 4 路原始计数增量与换算速度、电磁 4 通道原始值/横偏/有效标志，菜单阶段 TIM6 未启动由主循环按 5 ms/10 ms 手动驱动采样，左键返回）；删除 `AppParamsStored`，Flash 持久化字段经 `s_saved_fields` 直接引用 `g_app_params` 的 6 个成员；同步 `ctrl.h`、`ctrl.c`、`screen.h`、`pid.h` 与文档；Keil `-j0` 0 Error / 0 Warning（Code=71224 B、RO=1516 B、RW=16 B、ZI=6132 B）；代码提交 `fd260a0` | **Status:** complete |
 | 47 | 文档同步（用户 2026-12-18 指示）：`docs/二级项目整体方案规划.md` 升 v0.22（体积 71.0 KB、模块/调度说明）、`docs/主板设计方案.md` 升 v0.22、`docs/软件配置方案.md` 升 v0.19（512 槽 × 32 B 记录与字段表、菜单实测项、构建占用）、`docs/任务书缺口清单.md`（传感器数据页/增量式与双PD/32 B 记录）；重新生成三份 docx；同步 `CLAUDE.md`、`README.md` 与三文件 | **Status:** complete |
 
+| 48 | IMU 有界阻塞读取与停车回菜单（用户 2026-12-18 指示）：`imu963ra.c` 去掉 HAL SPI 阻塞收发，改为 SPI2 寄存器有界轮询（`IMU963RA_SPI_SPIN_LIMIT=20000`，TXP/RXP/EOT + 错误标志检查清理），`imu963ra_read` 可在 TIM6 中断安全调用；菜单从 `app_init` 移至主循环：`screen_init` 返回成功状态并新增 `screen_is_ready()`，上电屏幕可用时置停车锁存，`app_main` 在停车锁存且屏幕可用时进入阻塞 `screen_menu()`，串口 `stop` 后自动回菜单，页面/标签只创建一次复用，传感器页由 TIM6 采样、约 100 ms 刷新，选“开始运行”退出并 `ctrl_release_stop()`；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.23、`docs/主板设计方案.md` v0.23、`docs/软件配置方案.md` v0.20、`docs/任务书缺口清单.md` 与三文件，重生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=70008 B、RO=1516 B、RW=16 B、ZI=6132 B ≈ 69.8 KB Flash） | **Status:** complete |
+
 ## 下一步
 
-1. 按模块实现 `code/` 剩余模块（`ctrl` 控制环、正式仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、上电参数菜单（含传感器数据只读页）与内部 Flash 追加日志（32 B 记录 × 512 槽，`g_app_params` 唯一参数表）、增量式 PID 与双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动、四路编码器计数驱动（原始计数，霍尔 13 ppr）、电磁四通道采样与横偏解算、TB6612 四路电机驱动已落；正式仪表盘待实现。
+1. 按模块实现 `code/` 剩余模块（`ctrl` 控制环、正式仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、主循环参数菜单（上电锁存/串口 stop 自动进入，含传感器数据只读页）与内部 Flash 追加日志（32 B 记录 × 512 槽，`g_app_params` 唯一参数表）、增量式 PID 与双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动、四路编码器计数驱动（原始计数，霍尔 13 ppr）、电磁四通道采样与横偏解算、TB6612 四路电机驱动已落；正式仪表盘待实现。
 2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测（含无线 DAP 串口透传与 VOFA+ 波形），只把最终状态写入文档（不记录历史）。
 3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
 4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
