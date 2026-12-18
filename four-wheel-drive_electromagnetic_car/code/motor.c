@@ -17,8 +17,10 @@
 static const uint32_t s_motor_channel[MOTOR_COUNT] = {
     TIM_CHANNEL_1, TIM_CHANNEL_2, TIM_CHANNEL_3, TIM_CHANNEL_4};
 
+/* 方向脚 IN1 引脚号，下标顺序与 MotorId 一致（FL/FR/BL/BR） */
 static const uint16_t s_motor_in1_pin[MOTOR_COUNT] = {
     GPIO_PIN_3, GPIO_PIN_5, GPIO_PIN_7, GPIO_PIN_9};
+/* 方向脚 IN2 引脚号，下标顺序与 MotorId 一致（FL/FR/BL/BR） */
 static const uint16_t s_motor_in2_pin[MOTOR_COUNT] = {
     GPIO_PIN_4, GPIO_PIN_6, GPIO_PIN_8, GPIO_PIN_10};
 

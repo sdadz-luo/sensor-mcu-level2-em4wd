@@ -19,9 +19,9 @@
 #define IPS200PRO_RST_LOW_MS       5U    /* 复位低电平保持（参考驱动时序） */
 #define IPS200PRO_RST_HIGH_MS      20U   /* 复位释放后等待屏启动（参考驱动时序） */
 #define IPS200PRO_PACKET_MAX_BYTES 4096U /* 单包协议上限（参考驱动 IPS200PRO_SPI_LENGTH） */
-#define IPS200PRO_HEADER_BYTES     8U
+#define IPS200PRO_HEADER_BYTES     8U    /* 包头长度：cmd1、cmd2、CRC、组件 ID、4 字节总长 */
 #define IPS200PRO_FIXED_MAX_BYTES  12U   /* 定长数据最长 12 字节（图像矩形 6×2 字节） */
-#define IPS200PRO_PRINTF_BUF_SIZE  64U
+#define IPS200PRO_PRINTF_BUF_SIZE  64U   /* 格式化字符串共享缓冲大小（字节） */
 
 /* CRC 模式开关：0 关闭（参考驱动默认）；置 1 后每个包头带 CRC8，并在初始化末尾通知屏启用 */
 #define IPS200PRO_CRC_ENABLE       0

@@ -44,8 +44,10 @@ struct keys
     bool     long_triggered; /* 长按已触发标记（防重复） */
 };
 
+/* 四键状态数据，下标 0 上、1 下、2 左、3 右（与 key_pins 对应） */
 extern struct keys key[KEY_COUNT];
 
+/* 按键周期扫描：按 KEY_SCAN_PERIOD_MS 周期调用，更新状态并产生事件标志 */
 void key_read(void);
 
 #endif /* KEY_H */

@@ -1,35 +1,37 @@
 /**
   * @file    screen.c
   * @brief   屏幕：IPS200PRO 自检/状态页 + 上电阻塞式极简参数菜单
-  *          （直道/弯道速度与转向环 KP/KP2/KD/KD2，可保存到内部 Flash 日志）
+  *          （直道/弯道速度与转向环 KP/KP2/KD/KD2，可保存到内部 Flash 日志；
+  *          传感器数据只读页显示编码器与电磁的原始/处理值）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
 /* 自检界面布局：竖屏下 x=8、宽 224 可安全放在 240 像素宽内 */
-#define SCREEN_BACKLIGHT      100U
-#define SCREEN_TITLE_THICKNESS 30U
-#define SCREEN_LABEL_X        8
-#define SCREEN_LABEL_WIDTH    224U
-#define SCREEN_LABEL_HEIGHT   24U
-#define SCREEN_LABEL_FIRST_Y  44
-#define SCREEN_LABEL_ROW_STEP 30
-#define SCREEN_COLOR_OK       0x07E0U /* RGB565 绿色，验证 set_color 接口 */
+#define SCREEN_BACKLIGHT       100U  /* 背光亮度（1~255） */
+#define SCREEN_TITLE_THICKNESS 30U   /* 页面标题栏厚度（像素） */
+#define SCREEN_LABEL_X         8     /* 标签左边距（像素） */
+#define SCREEN_LABEL_WIDTH     224U  /* 标签宽度（像素）：240 宽内左右各留 8 */
+#define SCREEN_LABEL_HEIGHT    24U   /* 标签高度（像素） */
+#define SCREEN_LABEL_FIRST_Y   44    /* 首行标签 y 坐标，避开顶部标题栏 */
+#define SCREEN_LABEL_ROW_STEP  30    /* 相邻行标签的 y 间距（像素） */
+#define SCREEN_COLOR_OK        0x07E0U /* RGB565 绿色，验证 set_color 接口 */
 
 /* 参数菜单配置：步长与范围（按知识库极简菜单方式集中定义） */
-#define SCREEN_MENU_ROW_MAX          8U
-#define SCREEN_MENU_TEXT_SIZE        48U
-#define SCREEN_MENU_STATUS_SIZE      32U
-#define SCREEN_MENU_STEP_SPEED_MPS   0.05f
-#define SCREEN_MENU_STEP_STEER_KP    0.01f
-#define SCREEN_MENU_STEP_STEER_KP2   0.01f
-#define SCREEN_MENU_STEP_STEER_KD    0.01f
-#define SCREEN_MENU_STEP_STEER_KD2   0.001f
-#define SCREEN_MENU_CRUISE_MAX_MPS   1.63f
-#define SCREEN_MENU_TURN_MAX_MPS     1.30f
-#define SCREEN_MENU_STEER_GAIN_MIN   (-10.0f)
-#define SCREEN_MENU_STEER_GAIN_MAX   10.0f
+#define SCREEN_MENU_ROW_MAX          8U     /* 菜单显示行数上限（标签创建与刷新循环上限） */
+#define SCREEN_MENU_TEXT_SIZE        48U    /* 单行文本缓冲大小（字节） */
+#define SCREEN_MENU_STATUS_SIZE      32U    /* 系统页状态提示文本缓冲大小（字节） */
+#define SCREEN_MENU_STEP_SPEED_MPS   0.05f  /* 速度调节步长（m/s） */
+#define SCREEN_MENU_STEP_STEER_KP    0.01f  /* 转向 KP 调节步长 */
+#define SCREEN_MENU_STEP_STEER_KP2   0.01f  /* 转向 KP2 调节步长 */
+#define SCREEN_MENU_STEP_STEER_KD    0.01f  /* 转向 KD 调节步长 */
+#define SCREEN_MENU_STEP_STEER_KD2   0.001f /* 转向 KD2 调节步长（陀螺仪阻尼项量级小） */
+#define SCREEN_MENU_CRUISE_MAX_MPS   1.63f  /* 直道速度上限：空载 366 rpm ≈ 1.63 m/s */
+#define SCREEN_MENU_TURN_MAX_MPS     1.30f  /* 弯道速度上限：额定 293 rpm ≈ 1.30 m/s */
+#define SCREEN_MENU_STEER_GAIN_MIN   (-10.0f) /* 转向增益下限（负值用于装车标定符号） */
+#define SCREEN_MENU_STEER_GAIN_MAX   10.0f    /* 转向增益上限 */
+#define SCREEN_SENSOR_REFRESH_MS     100U     /* 传感器数据页刷新周期（ms） */
 
 /* 按键索引与 key.c 一致（0 上、1 下、2 左、3 右） */
 #define SCREEN_KEY_UP    0U
@@ -37,28 +39,33 @@
 #define SCREEN_KEY_LEFT  2U
 #define SCREEN_KEY_RIGHT 3U
 
+/* 菜单当前页面 */
 typedef enum
 {
-    SCREEN_MENU_PAGE_MAIN = 0,
-    SCREEN_MENU_PAGE_SPEED,
-    SCREEN_MENU_PAGE_STEER,
-    SCREEN_MENU_PAGE_SYSTEM
+    SCREEN_MENU_PAGE_MAIN = 0, /* 主菜单：开始运行 / 速度参数 / 转向环参数 / 传感器数据 / 系统 */
+    SCREEN_MENU_PAGE_SPEED,    /* 速度参数页：直道速度 / 弯道速度 */
+    SCREEN_MENU_PAGE_STEER,    /* 转向环参数页：KP / KP2 / KD / KD2 */
+    SCREEN_MENU_PAGE_SENSOR,   /* 传感器数据页：编码器与电磁原始/处理值（只读） */
+    SCREEN_MENU_PAGE_SYSTEM    /* 系统页：保存参数 / 恢复默认 */
 } ScreenMenuPage;
 
-static bool screen_ready = false;
-static uint16_t screen_page_main = 0U;
-static uint16_t screen_label_status = 0U;
-static uint16_t screen_label_cn = 0U;
-static uint16_t screen_label_refresh = 0U;
-static uint16_t screen_label_uptime = 0U;
-static uint32_t screen_refresh_count = 0U;
+static bool screen_ready = false;           /* 屏幕初始化及发送链路正常；发送失败后置 false 停止刷新 */
+static uint16_t screen_page_main = 0U;      /* 自检/状态主页 ID */
+static uint16_t screen_label_status = 0U;   /* 驱动自检结果标签 ID */
+static uint16_t screen_label_cn = 0U;       /* 中文显示测试标签 ID */
+static uint16_t screen_label_refresh = 0U;  /* 刷新计数标签 ID */
+static uint16_t screen_label_uptime = 0U;   /* 运行时间标签 ID */
+static uint32_t screen_refresh_count = 0U;  /* 屏幕刷新次数 */
 
-static uint16_t screen_menu_labels[SCREEN_MENU_ROW_MAX];
-static ScreenMenuPage screen_menu_current;
-static uint8_t screen_menu_cursor;
-static bool screen_menu_edit;
-static bool screen_menu_dirty;
-static char screen_menu_status[SCREEN_MENU_STATUS_SIZE];
+static uint16_t screen_menu_page = 0U;     /* 参数设置页 ID */
+static uint16_t screen_sensor_page = 0U;   /* 传感器数据页 ID */
+static uint16_t screen_menu_labels[SCREEN_MENU_ROW_MAX];   /* 参数设置页行标签 ID 数组，下标即行号 */
+static uint16_t screen_sensor_labels[SCREEN_MENU_ROW_MAX]; /* 传感器数据页行标签 ID 数组，下标即行号 */
+static ScreenMenuPage screen_menu_current; /* 当前菜单页面 */
+static uint8_t screen_menu_cursor;         /* 当前选中行号 */
+static bool screen_menu_edit;              /* true 表示处于参数编辑态（上/下调整、左退出） */
+static bool screen_menu_dirty;             /* 需要重绘菜单：状态变化后置位，绘制后清零 */
+static char screen_menu_status[SCREEN_MENU_STATUS_SIZE]; /* 系统页状态提示（保存/恢复结果） */
 
 /* 按行号创建标签（row 从 0 开始） */
 static uint16_t screen_create_label(uint8_t row)
@@ -145,9 +152,10 @@ static uint8_t screen_menu_item_count(void)
 {
     switch (screen_menu_current)
     {
-        case SCREEN_MENU_PAGE_MAIN: return 4U;   /* 开始运行/速度参数/转向环/系统 */
+        case SCREEN_MENU_PAGE_MAIN: return 5U;   /* 开始运行/速度参数/转向环参数/传感器数据/系统 */
         case SCREEN_MENU_PAGE_SPEED: return 3U;  /* 直道速度/弯道速度/返回 */
         case SCREEN_MENU_PAGE_STEER: return 5U;  /* KP/KP2/KD/KD2/返回 */
+        case SCREEN_MENU_PAGE_SENSOR: return 0U; /* 只读页：左键返回，不使用光标 */
         case SCREEN_MENU_PAGE_SYSTEM: return 3U; /* 保存参数/恢复默认/返回 */
         default: return 0U;
     }
@@ -232,10 +240,85 @@ static void screen_menu_adjust(bool increase)
     }
 }
 
+/* 传感器数据页单行内容：直接读取编码器与电磁模块当前值 */
+static void screen_sensor_draw_row(uint8_t row, char *buf, size_t size)
+{
+    char v1[16];
+    char v2[16];
+    uint16_t raw[EM_TRACK_CH_COUNT] = {0};
+    int32_t fl;
+    int32_t fr;
+    int32_t bl;
+    int32_t br;
+
+    switch (row)
+    {
+        case 0U: /* 编码器原始计数增量（5 ms） */
+            fl = encoder_get_delta(ENCODER_FL);
+            fr = encoder_get_delta(ENCODER_FR);
+            snprintf(buf, size, "编码器(5ms) FL:%ld FR:%ld", (long)fl, (long)fr);
+            break;
+
+        case 1U:
+            bl = encoder_get_delta(ENCODER_BL);
+            br = encoder_get_delta(ENCODER_BR);
+            snprintf(buf, size, "编码器(5ms) BL:%ld BR:%ld", (long)bl, (long)br);
+            break;
+
+        case 2U: /* 编码器处理后数据：按 5 ms 原始计数换算速度 m/s */
+            fl = encoder_get_delta(ENCODER_FL);
+            fr = encoder_get_delta(ENCODER_FR);
+            screen_menu_format_fixed(v1, sizeof(v1), (float)fl / CTRL_COUNTS_PER_MPS, 2U);
+            screen_menu_format_fixed(v2, sizeof(v2), (float)fr / CTRL_COUNTS_PER_MPS, 2U);
+            snprintf(buf, size, "速度(m/s) FL:%s FR:%s", v1, v2);
+            break;
+
+        case 3U:
+            bl = encoder_get_delta(ENCODER_BL);
+            br = encoder_get_delta(ENCODER_BR);
+            screen_menu_format_fixed(v1, sizeof(v1), (float)bl / CTRL_COUNTS_PER_MPS, 2U);
+            screen_menu_format_fixed(v2, sizeof(v2), (float)br / CTRL_COUNTS_PER_MPS, 2U);
+            snprintf(buf, size, "速度(m/s) BL:%s BR:%s", v1, v2);
+            break;
+
+        case 4U: /* 电磁原始数据：5 轮去极值平均后的四通道预归一化值 */
+            (void)em_track_get_raw(raw);
+            snprintf(buf, size, "电磁 CH0:%u CH1:%u",
+                     (unsigned int)raw[EM_CH_0], (unsigned int)raw[EM_CH_1]);
+            break;
+
+        case 5U:
+            (void)em_track_get_raw(raw);
+            snprintf(buf, size, "电磁 CH2:%u CH3:%u",
+                     (unsigned int)raw[EM_CH_2], (unsigned int)raw[EM_CH_3]);
+            break;
+
+        case 6U: /* 电磁处理结果：归一化横偏与采样有效标志 */
+            screen_menu_format_fixed(v1, sizeof(v1), em_track_get_error(), 3U);
+            snprintf(buf, size, "横偏:%s 有效:%u", v1,
+                     (unsigned int)(em_track_is_valid() ? 1U : 0U));
+            break;
+
+        case 7U:
+            snprintf(buf, size, "左键返回");
+            break;
+
+        default:
+            buf[0] = '\0';
+            break;
+    }
+}
+
 static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
 {
     const char *prefix = "   ";
     char value[16];
+
+    if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
+    {
+        screen_sensor_draw_row(row, buf, size);
+        return;
+    }
 
     if (row == screen_menu_cursor)
     {
@@ -248,7 +331,8 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
             if (row == 0U) snprintf(buf, size, "%s开始运行", prefix);
             else if (row == 1U) snprintf(buf, size, "%s速度参数", prefix);
             else if (row == 2U) snprintf(buf, size, "%s转向环参数", prefix);
-            else if (row == 3U) snprintf(buf, size, "%s系统/保存", prefix);
+            else if (row == 3U) snprintf(buf, size, "%s传感器数据", prefix);
+            else if (row == 4U) snprintf(buf, size, "%s系统/保存", prefix);
             else buf[0] = '\0';
             break;
 
@@ -270,6 +354,7 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
         case SCREEN_MENU_PAGE_STEER:
             if (row <= 3U)
             {
+                /* 转向环四行参数名，下标与光标 0–3 对应 */
                 static const char *const names[4] = {"转向KP", "转向KP2", "转向KD", "转向KD2"};
                 float vals[4];
 
@@ -301,17 +386,25 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
 static void screen_menu_draw(void)
 {
     char buf[SCREEN_MENU_TEXT_SIZE];
+    const uint16_t *labels;
     uint8_t i;
 
+    labels = (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
+                 ? screen_sensor_labels
+                 : screen_menu_labels;
     for (i = 0U; i < SCREEN_MENU_ROW_MAX; i++)
     {
         screen_menu_draw_row(i, buf, sizeof(buf));
-        (void)ips200pro_label_show_string(screen_menu_labels[i], buf);
+        (void)ips200pro_label_show_string(labels[i], buf);
     }
 }
 
 static void screen_menu_back_to_main(uint8_t parent_cursor)
 {
+    if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
+    {
+        (void)ips200pro_page_switch(screen_menu_page, PAGE_ANIM_OFF);
+    }
     screen_menu_current = SCREEN_MENU_PAGE_MAIN;
     screen_menu_cursor = parent_cursor;
     screen_menu_edit = false;
@@ -320,7 +413,16 @@ static void screen_menu_back_to_main(uint8_t parent_cursor)
 
 static bool screen_menu_handle_key(uint8_t key_id)
 {
-    uint8_t count = screen_menu_item_count();
+    uint8_t count;
+
+    /* 传感器数据页只读：左键返回主菜单，其余按键无效 */
+    if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
+    {
+        if (key_id == SCREEN_KEY_LEFT) screen_menu_back_to_main(3U);
+        return false;
+    }
+
+    count = screen_menu_item_count();
 
     if (screen_menu_edit)
     {
@@ -358,7 +460,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
     {
         if (screen_menu_current == SCREEN_MENU_PAGE_SPEED) screen_menu_back_to_main(1U);
         else if (screen_menu_current == SCREEN_MENU_PAGE_STEER) screen_menu_back_to_main(2U);
-        else if (screen_menu_current == SCREEN_MENU_PAGE_SYSTEM) screen_menu_back_to_main(3U);
+        else if (screen_menu_current == SCREEN_MENU_PAGE_SYSTEM) screen_menu_back_to_main(4U);
     }
     else if (key_id == SCREEN_KEY_RIGHT)
     {
@@ -367,6 +469,11 @@ static bool screen_menu_handle_key(uint8_t key_id)
             if (screen_menu_cursor == 0U) return true; /* 开始运行：退出菜单 */
             if (screen_menu_cursor == 1U) screen_menu_current = SCREEN_MENU_PAGE_SPEED;
             else if (screen_menu_cursor == 2U) screen_menu_current = SCREEN_MENU_PAGE_STEER;
+            else if (screen_menu_cursor == 3U)
+            {
+                screen_menu_current = SCREEN_MENU_PAGE_SENSOR;
+                (void)ips200pro_page_switch(screen_sensor_page, PAGE_ANIM_OFF);
+            }
             else screen_menu_current = SCREEN_MENU_PAGE_SYSTEM;
             screen_menu_cursor = 0U;
             screen_menu_edit = false;
@@ -407,7 +514,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
             }
             else if (screen_menu_cursor == 2U)
             {
-                screen_menu_back_to_main(3U);
+                screen_menu_back_to_main(4U);
             }
         }
     }
@@ -417,23 +524,33 @@ static bool screen_menu_handle_key(uint8_t key_id)
 static bool screen_menu_create(void)
 {
     uint8_t i;
-    uint16_t page_id;
 
-    page_id = ips200pro_page_create("参数设置");
-    if (page_id == 0U) return false;
+    screen_menu_page = ips200pro_page_create("参数设置");
+    if (screen_menu_page == 0U) return false;
 
     for (i = 0U; i < SCREEN_MENU_ROW_MAX; i++)
     {
         screen_menu_labels[i] = screen_create_label(i);
         if (screen_menu_labels[i] == 0U) return false;
     }
-    return true;
+
+    screen_sensor_page = ips200pro_page_create("传感器数据");
+    if (screen_sensor_page == 0U) return false;
+    for (i = 0U; i < SCREEN_MENU_ROW_MAX; i++)
+    {
+        screen_sensor_labels[i] = screen_create_label(i);
+        if (screen_sensor_labels[i] == 0U) return false;
+    }
+
+    /* page_create 带标题时会切到新页，建完传感器页后切回参数设置页 */
+    return ips200pro_page_switch(screen_menu_page, PAGE_ANIM_OFF);
 }
 
 void screen_menu(void)
 {
     uint8_t prev_pressed = 0U;
     uint8_t i;
+    uint32_t sensor_tick = 0U;
 
     if (!screen_ready) return;
     if (!screen_menu_create()) return;
@@ -465,12 +582,33 @@ void screen_menu(void)
             }
         }
 
-        if (screen_menu_dirty)
+        if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
         {
-            screen_menu_draw();
-            screen_menu_dirty = false;
+            /* 菜单阶段 TIM6 尚未启动：在主循环中按节拍手动驱动采样，
+               encoder_update 每 5 ms（增量即 5 ms 计数增量），
+               em_track_update 每 10 ms；总延时 10 ms 与按键扫描周期一致 */
+            encoder_update();
+            HAL_Delay(5U);
+            encoder_update();
+            em_track_update();
+            if (screen_menu_dirty ||
+                ((HAL_GetTick() - sensor_tick) >= SCREEN_SENSOR_REFRESH_MS))
+            {
+                screen_menu_draw();
+                screen_menu_dirty = false;
+                sensor_tick = HAL_GetTick();
+            }
+            HAL_Delay(5U);
         }
-        HAL_Delay(KEY_SCAN_PERIOD_MS);
+        else
+        {
+            if (screen_menu_dirty)
+            {
+                screen_menu_draw();
+                screen_menu_dirty = false;
+            }
+            HAL_Delay(KEY_SCAN_PERIOD_MS);
+        }
     }
 
 menu_exit:

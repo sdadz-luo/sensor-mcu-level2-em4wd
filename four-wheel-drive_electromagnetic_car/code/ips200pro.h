@@ -141,14 +141,14 @@ typedef enum
 /* 图像叠加线条坐标：8 位 / 16 位版本 */
 typedef struct
 {
-    uint8_t x;
-    uint8_t y;
+    uint8_t x; /* x 坐标（像素） */
+    uint8_t y; /* y 坐标（像素） */
 } ips200pro_image_line_uint8_struct;
 
 typedef struct
 {
-    uint16_t x;
-    uint16_t y;
+    uint16_t x; /* x 坐标（像素） */
+    uint16_t y; /* y 坐标（像素） */
 } ips200pro_image_line_uint16_struct;
 
 /* ---- 初始化与系统参数 ---- */

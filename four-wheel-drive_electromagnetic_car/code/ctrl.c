@@ -10,7 +10,8 @@
    当前控制环为框架占位，字段保持初值 0，随控制实现填充 */
 static CtrlDebug s_ctrl_debug;
 
-/* 停车锁存：主循环置位/清除，TIM6 控制中断只读 */
+/* 停车锁存：主循环置位/清除，TIM6 控制中断只读；
+   停车时仅停转向/速度 PID 与 PWM 输出，编码器与电磁采样不受影响 */
 static volatile bool s_stop_latched;
 
 void ctrl_init(void)

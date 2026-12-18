@@ -3,7 +3,7 @@
 
 /**
   * @file    pid.h
-  * @brief   PID 三种形式：位置式 / 增量式 / 双PD（源自知识库 模块/PID.md）
+  * @brief   PID 两种形式：增量式 / 双PD（源自知识库 模块/PID.md）
   *          速度环用增量式 PID（5 ms 周期），转向环用双PD（10 ms 周期）
   * @author  sdadz-luo
   *
@@ -13,29 +13,10 @@
 /* 绝对值：不引 <math.h>，参数须为无副作用的表达式（宏会求值两次） */
 #define PID_ABS(x)      ((x) < 0.0f ? -(x) : (x))
 
-/* ---------------- 位置式 PID ---------------- */
-typedef struct
-{
-    /* 可调参数 */
-    float kp, ki, kd;       /* 比例 / 积分 / 微分增益 */
-    float i_limit;          /* 积分限幅（绝对值），<= 0 表示不限 */
-    float out_limit;        /* 输出限幅（对称），<= 0 表示不限 */
-    float dead;             /* 积分死区：|err| <= dead 时停止积分，<= 0 表示不启用 */
-    /* 内部状态——外部只读，勿手动修改 */
-    float err, err_last;
-    float integral;
-    float out;
-} pid_pos_t;
-
-void  pid_pos_init(pid_pos_t *p, float kp, float ki, float kd,
-                   float i_limit, float out_limit, float dead);
-void  pid_pos_reset(pid_pos_t *p);
-float pid_pos_calc(pid_pos_t *p, float target, float now);
-
 /* ---------------- 增量式 PID ---------------- */
 typedef struct
 {
-    float kp, ki, kd;
+    float kp, ki, kd;       /* 比例 / 积分 / 微分增益 */
     float out_limit;        /* 输出（如 PWM 占空比）限幅，<= 0 表示不限 */
     float dead;             /* 误差死区：|err| <= dead 时保持上次输出，<= 0 表示不启用 */
     /* 内部状态 */
@@ -56,7 +37,7 @@ typedef struct
     float kd;               /* 误差微分 */
     float kd2;              /* 测量值微分（如陀螺仪角速度），独立输入 */
     float err_limit;        /* 非线性项的误差限幅（绝对值），<= 0 表示不限 */
-    float out_limit;
+    float out_limit;        /* 输出限幅（对称），<= 0 表示不限 */
     float dead;             /* 死区：|err| <= dead 时只保留 kd2 阻尼项 */
     /* 内部状态 */
     float err, err_last;

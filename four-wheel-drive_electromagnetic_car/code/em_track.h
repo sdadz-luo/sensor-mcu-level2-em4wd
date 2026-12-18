@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define EM_TRACK_CH_COUNT 4U
+#define EM_TRACK_CH_COUNT 4U /* 电磁通道数，与 ADC1 扫描 Rank 数一致 */
 
 /* 逻辑通道 = ADC1 扫描 Rank 顺序（PA2/INP14 → PA3/INP15 → PA4/INP18 → PA5/INP19）。
    通道与线圈物理位置（左右/内外）的对应及极性装车后才能确定，

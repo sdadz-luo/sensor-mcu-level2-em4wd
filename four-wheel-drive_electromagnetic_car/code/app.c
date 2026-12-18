@@ -46,9 +46,9 @@ static void app_vofa_send(void)
    处理结果不回显文本，避免文本字节混入只含 JustFloat 帧的发送流 */
 static void app_cmd_poll(void)
 {
-    static char cmd_line[APP_CMD_LINE_SIZE];
-    static uint8_t cmd_len = 0U;
-    static bool cmd_overflow = false;
+    static char cmd_line[APP_CMD_LINE_SIZE];  /* 文本行缓冲（含结尾 '\0'） */
+    static uint8_t cmd_len = 0U;              /* 当前行已收字节数 */
+    static bool cmd_overflow = false;         /* 当前行超长：丢弃内容直到下一个换行重新同步 */
     uint8_t rx[APP_CMD_RX_CHUNK];
     uint16_t n;
     uint16_t i;
@@ -125,9 +125,9 @@ void app_init(void)
   */
 void app_main(void)
 {
-    static uint32_t key_last_ms = 0U;
-    static uint32_t screen_last_ms = 0U;
-    static uint32_t debug_last_ms = 0U;
+    static uint32_t key_last_ms = 0U;    /* 上次按键扫描时刻（ms） */
+    static uint32_t screen_last_ms = 0U; /* 上次屏幕刷新时刻（ms） */
+    static uint32_t debug_last_ms = 0U;  /* 上次串口任务时刻（ms） */
     uint32_t now_ms = HAL_GetTick();
 
     /* 用无符号差值判断周期：HAL_GetTick 约 49.7 天回绕后仍正确，无需清零 */

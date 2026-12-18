@@ -16,7 +16,8 @@
   * @note   运行在中断上下文（抢占优先级 0，高于 USART1 通信中断），
   *         只做采样、解算与控制计算，不得打印或刷新屏幕。
   *         共享数据：各模块内部缓存由本回调更新、主循环只读；g_app_params 在本回调内只读。
-  *         节拍顺序：读编码器 →（每 2 拍）电磁采样解算 + 双PD 转向与差速分配 → 速度环写 PWM
+  *         节拍顺序：读编码器 →（每 2 拍）电磁采样解算 →（未停车）双PD 转向与差速分配 → 速度环写 PWM
+  *         停车锁存期间编码器与电磁采集保持运行，仅跳过转向/速度 PID 计算并输出 PWM 0
   */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
@@ -27,13 +28,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     tick++;
     encoder_update();
 
-    /* 电磁采样解算与转向环同拍（10 ms，100 Hz）：先更新横偏再跑转向；
-       停车锁存期间跳过电磁采样与转向计算，只由速度环维持停车输出 */
+    /* 电磁采样解算与转向环同拍（10 ms，100 Hz）：采样始终运行，
+       停车锁存期间仅跳过转向计算（转向环与速度环 PID 均由 ctrl 层按锁存状态停算） */
     if (tick % STEER_TICK_DIVIDER == 0U)
     {
+        em_track_update();
         if (!ctrl_is_stopped())
         {
-            em_track_update();
             ctrl_steer_update();
         }
     }

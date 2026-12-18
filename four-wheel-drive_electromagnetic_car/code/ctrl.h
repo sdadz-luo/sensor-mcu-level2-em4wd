@@ -48,7 +48,8 @@ void ctrl_init(void);
 void ctrl_speed_set_target(float left_mps, float right_mps);
 
 /* 5 ms 控制周期调用（TIM6 每拍）：读编码器原始计数增量、四轮速度增量式 PID
-   （误差=目标计数−实测计数，输出为 PWM 比较值 ±12750 = 85% 占空比）、写电机 PWM */
+   （误差=目标计数−实测计数，输出为 PWM 比较值 ±12750 = 85% 占空比）、写电机 PWM；
+   停车锁存期间不计算 PID，只调用 motor_stop_all() 输出 PWM 0 */
 void ctrl_speed_update(void);
 
 /* 10 ms 控制周期调用（TIM6 每 2 拍）：读电磁横偏与 IMU 陀螺角速度
@@ -59,13 +60,15 @@ void ctrl_steer_update(void);
 TrackElement ctrl_steer_get_element(void);
 
 /* 请求停车（主循环调用，如串口 stop 命令）：置位锁存，TIM6 后续控制拍输出
-   PWM 0 并跳过控制；锁存保持到 ctrl_release_stop() 被本地按键/屏幕调用 */
+   PWM 0 并跳过转向/速度 PID 计算，编码器与电磁采样保持运行；
+   锁存保持到 ctrl_release_stop() 被本地按键/屏幕调用 */
 void ctrl_request_stop(void);
 
 /* 解除停车锁存（供后续本地按键/屏幕/正式仪表盘调用；串口命令不调用） */
 void ctrl_release_stop(void);
 
-/* 查询停车锁存状态（TIM6 控制中断据此在停车时跳过电磁采样与转向更新） */
+/* 查询停车锁存状态（TIM6 控制中断据此在停车时跳过转向更新；速度环停车输出 PWM 0；
+   编码器与电磁采样不停） */
 bool ctrl_is_stopped(void);
 
 /* 拷贝诊断快照（主循环调用；内部短临界区保证 8 个 float 来自同一控制拍） */

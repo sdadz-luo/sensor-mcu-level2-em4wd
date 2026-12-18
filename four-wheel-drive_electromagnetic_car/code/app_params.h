@@ -39,6 +39,7 @@ typedef struct
     float steer_dead;       /* 死区：|err| ≤ dead 时只保留 kd2 阻尼项 */
 } AppParams;
 
+/* 全局参数表实例：app_params_init 填充后供菜单编辑与控制环读取 */
 extern AppParams g_app_params;
 
 /* 初始化：先填默认参数，再从内部 Flash 日志加载已保存的
@@ -49,7 +50,7 @@ void app_params_init(void);
 void app_params_restore_defaults(void);
 
 /* 把 cruise/turn 速度与 steer_kp/kp2/kd/kd2 追加保存到内部 Flash 日志
-   （每槽 64 B，共 256 槽；不擦除固件），成功返回 true，日志满或写失败返回 false */
+   （每槽 32 B，共 512 槽；不擦除固件），成功返回 true，日志满或写失败返回 false */
 bool app_params_save(void);
 
 #endif /* APP_PARAMS_H */

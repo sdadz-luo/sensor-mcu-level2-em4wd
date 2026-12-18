@@ -7,24 +7,25 @@
 #include "headline.h"
 
 /* 环形缓冲长度为 2 的幂，索引用掩码回绕。
-   TX 512 B 可暂存 14 帧以上 8 通道 JustFloat（36 B/帧） */
-#define UART_TX_BUF_SIZE 512U
-#define UART_TX_BUF_MASK (UART_TX_BUF_SIZE - 1U)
-#define UART_RX_BUF_SIZE 128U
-#define UART_RX_BUF_MASK (UART_RX_BUF_SIZE - 1U)
+   TX 512 B 可暂存 14 帧以上 8 通道 JustFloat（36 B/帧）；RX 128 B 足够容纳 PC 命令行 */
+#define UART_TX_BUF_SIZE 512U  /* 发送环形缓冲大小（字节） */
+#define UART_TX_BUF_MASK (UART_TX_BUF_SIZE - 1U) /* 发送缓冲下标回绕掩码 */
+#define UART_RX_BUF_SIZE 128U  /* 接收环形缓冲大小（字节） */
+#define UART_RX_BUF_MASK (UART_RX_BUF_SIZE - 1U) /* 接收缓冲下标回绕掩码 */
 
 /* 发送环形缓冲：head 由主循环写，tail 由 USART1 发送完成中断推进；
-   s_tx_chunk 记录在途连续段长度，完成回调据此推进 tail */
-static uint8_t s_tx_buf[UART_TX_BUF_SIZE];
-static volatile uint16_t s_tx_head;
-static volatile uint16_t s_tx_tail;
-static volatile uint16_t s_tx_chunk;
-static volatile bool s_tx_busy;
+   s_tx_chunk 记录在途连续段长度，完成回调据此推进 tail；
+   s_tx_busy 表示 HAL_UART_Transmit_IT 正在发送，置位期间不重复启动 */
+static uint8_t s_tx_buf[UART_TX_BUF_SIZE]; /* 发送数据环形缓冲 */
+static volatile uint16_t s_tx_head;        /* 发送写指针：主循环推进 */
+static volatile uint16_t s_tx_tail;        /* 发送读指针：发送完成中断推进 */
+static volatile uint16_t s_tx_chunk;       /* 在途发送连续段长度（字节） */
+static volatile bool s_tx_busy;            /* HAL 发送在途标志 */
 
 /* 接收环形缓冲：head 由接收中断写，tail 由主循环读 */
-static uint8_t s_rx_buf[UART_RX_BUF_SIZE];
-static volatile uint16_t s_rx_head;
-static volatile uint16_t s_rx_tail;
+static uint8_t s_rx_buf[UART_RX_BUF_SIZE]; /* 接收数据环形缓冲 */
+static volatile uint16_t s_rx_head;        /* 接收写指针：接收中断推进 */
+static volatile uint16_t s_rx_tail;        /* 接收读指针：主循环推进 */
 
 static uint8_t s_rx_byte; /* HAL_UART_Receive_IT 的单字节落点 */
 

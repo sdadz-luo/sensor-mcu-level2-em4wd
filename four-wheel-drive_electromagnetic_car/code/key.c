@@ -12,8 +12,8 @@
  * ============================================================ */
 typedef struct
 {
-    GPIO_TypeDef *port;
-    uint16_t pin;
+    GPIO_TypeDef *port; /* GPIO 端口基址 */
+    uint16_t pin;       /* 引脚掩码（GPIO_PIN_x） */
 } key_pin_t;
 
 #define KEY_PIN_0  {GPIOE, GPIO_PIN_2}  /* key[0] 上 */
@@ -27,6 +27,7 @@ static inline bool key_gpio_read(key_pin_t pin)
     return (bool)HAL_GPIO_ReadPin(pin.port, pin.pin);
 }
 
+/* 读引脚适配宏：换平台时只需替换 key_pin_t / KEY_GPIO_READ 即可移植状态机 */
 #define KEY_GPIO_READ(p) key_gpio_read(p)
 
 /* 引脚映射表（索引与 key[] 对应：0 上、1 下、2 左、3 右；
@@ -35,6 +36,7 @@ static const key_pin_t key_pins[KEY_COUNT] = {
     KEY_PIN_0, KEY_PIN_1, KEY_PIN_2, KEY_PIN_3
 };
 
+/* 按键状态与事件表（全局可见，供菜单/主循环读取事件标志） */
 struct keys key[KEY_COUNT] = {0};
 
 /* 计时阈值换算为扫描周期数 */
