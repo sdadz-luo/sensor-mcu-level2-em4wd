@@ -10,11 +10,11 @@
 | 主控     | STM32H750VBT6 核心板（鹿小班 LXB750VB-P1，480 MHz，128 KB Flash / 1 MB RAM）  |
 | 库       | STM32CubeH7 HAL V1.13.1，CubeMX 6.17 生成工程                           |
 | 驱动     | TB6612 四路版（2 片 TB6612FNG，每路 1.2A 连续 / 3.2A 峰值）             |
-| 电机     | WHEELTEC MG513 12V 4W 1:30 + GMR 500 ppr 编码器 ×4，85mm 轮             |
+| 电机     | 轮趣科技 MG513P30 12V 4W 1:30 + 霍尔 13 ppr 编码器 ×4，85mm 轮          |
 | 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI3，30 MHz，不用 INT）、五向按键、USART1 调试串口 |
 | 时钟     | SYSCLK 480 MHz（VOS0）；PLL2P 40 MHz → ADC；PLL3P 60 MHz → SPI123；TIM1/TIM6 定时器时钟 240 MHz |
 | 速度基线 | 空载 366 rpm ≈ 1.63 m/s；额定 293 rpm ≈ 1.30 m/s；车重目标 ≤ 1.5 kg     |
-| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块框架已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）、主循环时间片调度（按键 10 ms / 屏幕 20 Hz / 串口调试 100 Hz）与双PD 参数框架已落（按键扫描、IPS200PRO 协议屏驱动全部写接口与最小自检界面、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动已实现，其余模块待接入）；2026-12-18 构建 0 Error / 0 Warning（Code=61560 B、RO=904 B、RW=16 B、ZI=5944 B ≈ 61.0 KB Flash）；主板未制板，待硬件实测 |
+| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块框架已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）、主循环时间片调度（按键 10 ms / 屏幕 20 Hz / 串口调试 100 Hz）与双PD 参数框架已落（按键扫描、IPS200PRO 协议屏驱动全部写接口与最小自检界面、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动、四路编码器计数驱动（霍尔 13 ppr，原始计数增量）已实现，其余模块待接入）；2026-12-18 构建 0 Error / 0 Warning（Code=62256 B、RO=920 B、RW=16 B、ZI=5976 B ≈ 61.7 KB Flash）；主板未制板，待硬件实测 |
 
 **单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测与线圈（原理、线圈制作安装、系统验收）以 `docs/电磁检测方案.md` 为准；调理板（电路、BOM、电源、接口、逐级调试）以 `docs/调理板设计方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
@@ -51,7 +51,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
 | 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
-| 体积     | 2026-12-18 构建：Code=61560 B、RO=904 B、RW=16 B、ZI=5944 B（Flash ≈61.0 KB / 128 KB = 48%） |
+| 体积     | 2026-12-18 构建：Code=62256 B、RO=920 B、RW=16 B、ZI=5976 B（Flash ≈61.7 KB / 128 KB = 48%） |
 | 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
 
 **CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
@@ -106,13 +106,13 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 6. **TIM1/TIM8 的 PWM 输出受 MOE 门控**：HAL 的 `HAL_TIM_PWM_Start` 会自动置位；若改互补/刹车配置需显式核对。
 7. **TIM1 CCR 预装载**：H7 HAL 的 `TIM_OC_InitTypeDef` 无 OCPreload 字段、CubeMX 无该选项，代码用 `__HAL_TIM_ENABLE_OCxPRELOAD`。
 8. **CubeMX 重新生成会重置 Keil 工程选项**（MicroLIB、调试器、优化等级），每次生成后检查。
-9. **128 KB Flash 预算**：当前工程 Code=61560 B / RO=904 B（≈61.0 KB，48%）；-Os、MicroLIB、避免 newlib 浮点 printf；大块数据放外部 QSPI。
+9. **128 KB Flash 预算**：当前工程 Code=62256 B / RO=920 B（≈61.7 KB，48%）；-Os、MicroLIB、避免 newlib 浮点 printf；大块数据放外部 QSPI。
 10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
 11. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
 
 ## 七、待确认项
 
-1. 编码器版本到货核对（核算按 GMR 500 ppr；若为霍尔 13 ppr 需改速度换算）
+1. 编码器已确认轮趣 MG513P30 霍尔版 13 ppr（TI12 四倍频 × 1:30 = 1560 计数/车轮转，5 ms 满速约 48 计数，驱动输出原始计数增量）；到货手动转一圈核对计数
 2. 电池形态与容量（3S 锂电 / 12V 电源）
 3. 电磁线圈来源（自绕 / 成品电感）
 4. 屏 INT 不接的通信可靠性（到货实测；必要时飞线 PB4 或改板）
