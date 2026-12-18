@@ -48,10 +48,11 @@
 | 29 | 输入 RC 网络定为 B1 口径（用户 2026-12-17 确认）：保留参考实现“对地旁路 + 串联限流”接法，C21 由 6.2 nF 改为 100–220 pF（仅高频旁路，20 kHz 容抗 36–80 kΩ，对谐振影响约 1.2–2.5 %，避免参考图 6.2 nF 与线圈谐振电容并联把 20 kHz 谐振点拉到约 12.8 kHz）；删除“输入高通 5 kHz / 三级选频”表述；同步 `docs/调理板设计方案.md` 升 v0.5（2.1 链路与图注、2.2 参数表与输入网络说明、BOM C21、4 节、5.2、7.2 抗干扰表述）、`docs/电磁检测方案.md` 升 v0.10（第 4 节链路、第 6 节选频与旁路、FAQ）；未改代码 | **Status:** complete |
 | 30 | 生成三份硬件方案 docx 版（用户 2026-12-17 要求发给别人）：`docs/docx/电磁检测方案.docx`（6 页）、`docs/docx/调理板设计方案.docx`（6 页）、`docs/docx/主板设计方案.docx`（8 页），由对应 `.md` 经 pandoc + python-docx 排版脚本 `.tmp/md2docx.py` 生成（A4、中文标题/正文、表格列宽与表头重复、图片等比缩放与图注、页脚页码、主板 ASCII 架构图重绘为结构图）；三份均通过 skill `validate.py` 校验；`.md` 仍为唯一事实源 | **Status:** complete |
 | 31 | 主板接口三项调整（用户 2026-12-17 指示）：TB6612 模块排针直焊主板背面（不用 2×6 灰排线）、IMU963RA 接口改 2.54 mm 排母、五向按键每路加最简单 RC 滤波（1 kΩ 串联 + 100 nF 对地，内部上拉，τ≈4 ms）；同步 `docs/主板设计方案.md` 升 v0.10（引脚总表、1 节、4.1/4.2/4.4/4.6、5 节、6 节评审清单、7 节待确认项），并重新生成三份 docx（validate.py 通过，主板仍 8 页）；未改代码 | **Status:** complete |
+| 32 | 移植 IMU963RA 六轴驱动（用户 2026-12-18 确认 Q1–Q8）：实现 `code/imu963ra.[ch]`（不移植磁力计 sensor hub 与 INT1 配置；保持 `imu963ra_init` / `imu963ra_read` 并增 `imu963ra_is_ready`；单次 12 字节突发读取六轴并换算 g / dps、输出原始轴；WHO_AM_I 接受 0x6B（LSM6DSR）与 0x6C；沿用逐飞量程/ODR/滤波配置，CTRL9_XL 修正为 0x02；有限重试 5 次）；同步 `docs/软件配置方案.md` 升 v0.8、`docs/二级项目整体方案规划.md` 升 v0.11（磁力计不移植口径）、`docs/主板设计方案.md` 升 v0.11（磁场表述改振动，重新生成 docx）、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=61560 B、RO=904 B、RW=16 B、ZI=5944 B ≈ 61.0 KB），clangd `--check` 0 errors | **Status:** complete |
 
 ## 下一步
 
-1. 按模块实现 `code/` 其余模块（`encoder`、`em_track`、`imu963ra`、`motor`、`ctrl`、屏幕菜单/仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）已落；屏幕菜单（调参）待实现。
+1. 按模块实现 `code/` 其余模块（`encoder`、`em_track`、`motor`、`ctrl`、屏幕菜单/仪表盘）；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与最小自检界面、双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动已落；屏幕菜单（调参）待实现。
 2. 硬件（主板、IMU963RA、IPS200PRO、TB6612 四路版、编码器等）到货后，按 `docs/软件配置方案.md` 第 6 节实测（含无线 DAP 串口透传与 VOFA+ 波形），只把最终状态写入文档（不记录历史）。
 3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
 4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。

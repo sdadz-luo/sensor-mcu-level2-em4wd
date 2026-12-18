@@ -5,7 +5,7 @@
 ## 硬件与 CubeMX 约束
 
 - **SPI123 内核时钟上限**：CubeMX 6.17 H7 设备库 `SPI123Freq_Value` Max：VOS0 200 MHz、VOS2 150 MHz、VOS3 100 MHz。SPI Prescaler 只分频最终 SCK，不改变内核时钟合法性；PLL1Q（480 MHz）不能作 SPI123 时钟源。来源：`D:\cubeMX\db\mcu\IP\RCC-STM32H7_rcc_v1_0_Modes.xml`（2026-12-16 读取）。
-- **SPI 时钟可行方案**：PLL3P 60 MHz（PLL3 M=5/N=48/P=4，HSE 25 MHz → VCO 240 MHz）→ SPI2 /8 = 7.5 MHz（LSM6DSO 上限 10 MHz）、SPI3 /2 = 30 MHz（IPS200PRO 参考上限 40 MHz）。来源：CubeMX 配置 + 方案文档。
+- **SPI 时钟可行方案**：PLL3P 60 MHz（PLL3 M=5/N=48/P=4，HSE 25 MHz → VCO 240 MHz）→ SPI2 /8 = 7.5 MHz（LSM6DSR 上限 10 MHz）、SPI3 /2 = 30 MHz（IPS200PRO 参考上限 40 MHz）。来源：CubeMX 配置 + 方案文档。
 - **H7 ADC 采样时间档位**：仅 1.5 / 2.5 / 8.5 / 16.5 / 32.5 / 64.5 / 387.5 / 810.5 cycles，无 47.5（47.5 是 STM32G4 档位）；16 位模式要求 ≥8.5 周期。来源：`Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_adc.h`（`ADC_SAMPLETIME_*` 与 `IS_ADC_SAMPLE_TIME`）。
 - **ADC 16 位时钟上限**：≤50 MHz；PLL2 M=5/N=48/P=6 → 40 MHz。来源：方案文档 + CubeMX 约束。
 - **TIM1 Output Compare Preload**：H7 HAL `TIM_OC_InitTypeDef` 无 OCPreload 字段，CubeMX 界面中也没有该选项；需在启动 PWM 前调用 `__HAL_TIM_ENABLE_OCxPRELOAD(&htim1, TIM_CHANNEL_x)`。来源：`Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_tim.h`（结构体定义与宏）。
@@ -59,3 +59,7 @@
 - 输入网络定案（2026-12-17，用户确认 B1）：核对放大图，C21 在 R13 之前的源侧对地，R13 后接高阻同相端，故 C21 为旁路电容、R13 为限流电阻，不构成信号通路上的低通/高通；参考仿真（理想电压源，C1 并在源侧）未体现 C21 负载效应。参考图 6.2 nF 与线圈谐振电容并联会把 14.8 mH 线圈的 20 kHz 谐振拉到约 12.8 kHz、灵敏度损失大。决定保留“对地旁路 + 串联限流”接法，C21 改为 100–220 pF（20 kHz 容抗 36–80 kΩ，对谐振影响约 1.2–2.5%）；删除“输入高通 5 kHz / 三级选频”口径。已同步调理板设计方案 v0.5、电磁检测方案 v0.10。
 - 硬件方案 docx 导出（2026-12-17）：由 `.md` 经 pandoc gfm→docx + python-docx 后处理（`.tmp/md2docx.py`）生成 `docs/docx/电磁检测方案.docx`（6 页）、`docs/docx/调理板设计方案.docx`（6 页）、`docs/docx/主板设计方案.docx`（8 页）；统一 A4 版式、黑体标题/宋体正文/Times New Roman、标题蓝、表格边框+表头底纹+跨页重复表头+按内容分配列宽、图片等比限宽与“图 N”图注、页脚“第 X 页 / 共 Y 页”；主板 ASCII 架构图在 docx 中重绘为结构图（NSimSun 制表符在 LibreOffice 渲染缺横线）；三份均通过 document-skills `validate.py` OOXML 校验。`.md` 仍为唯一事实源，改 md 后需重新生成 docx。
 - 主板接口调整（2026-12-17，用户指示）：TB6612 模块排针直焊主板背面（不用 2×6 灰排线）；IMU963RA 接口改 2.54 mm 排母（8P，NC 不接）；五向按键每路加最简单 RC 滤波（1 kΩ 串联 + 按键节点对地 100 nF，MCU 内部上拉约 40 kΩ，τ≈4 ms，与 10 ms 扫描配合）。已同步主板设计方案 v0.10 并重新生成三份 docx。
+
+## 外设驱动结论
+
+- **IMU963RA 六轴驱动（2026-12-18，用户确认 Q1–Q8）**：只移植陀螺仪 + 加速度计，不移植磁力计（sensor hub）与 INT1 中断配置（主板 IMU INT 悬空）；保持 `imu963ra_init` / `imu963ra_read` 签名并新增 `imu963ra_is_ready`；`imu963ra_read` 一次 12 字节突发（0x22–0x2D）同时读六轴，换算为 g / dps 输出传感器原始轴（不做轴映射与符号翻转）；本次只做驱动模块，控制环/屏幕集成与零偏、轴映射、符号标定留后续。WHO_AM_I：逐飞驱动按 0x6B 校验且 4000 dps 配置字 0x51 只符合 LSM6DSR 的 4 位 FS_G 布局，ST 官方头 `LSM6DSR_ID=0x6BU`（LSM6DSO 为 0x6C），项目文档原写 0x6C/LSM6DSO 系记混；驱动兼容 0x6B/0x6C，文档口径改为 0x6B（LSM6DSR）。寄存器配置沿用逐飞默认（±8 g@52 Hz `CTRL1_XL=0x3C`、±2000 dps@208 Hz `CTRL2_G=0x5C`、`CTRL3_C=0x44` 为 BDU+IF_INC、`CTRL4_C=0x02` 为 lpf1_sel_g、`CTRL5_C`/`CTRL6_C`/`CTRL7_G=0x00`），仅 `CTRL9_XL` 由逐飞 0x01 改为 0x02 关闭 I3C（0x01 在官方定义为保留位）。初始化上电等 10 ms、复位等 2 ms、WHO_AM_I 最多 5×10 ms 有限重试，失败返回 false 不阻塞启动。来源：ST `lsm6dsr-pid` / `lsm6dso-pid` 官方寄存器头（2026-12-18 读取）、逐飞 `zf_device_imu963ra.c`。构建：Keil `-j0` 0 Error / 0 Warning（Code=61560 B、RO=904 B、RW=16 B、ZI=5944 B ≈ 61.0 KB Flash，48%），clangd `--check` 0 errors。
