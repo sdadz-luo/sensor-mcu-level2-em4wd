@@ -6,23 +6,23 @@
 
 #include "headline.h"
 
-/* ---- 默认参数：速度单位整数脉冲/5 ms（菜单显示对应 m/s）；按需修改后编译 ---- */
-#define APP_DEFAULT_CRUISE_SPEED_PULSE 0U /* 直道巡航（脉冲/5 ms） */
-#define APP_DEFAULT_TURN_SPEED_PULSE   0U /* 弯道/直角弯（脉冲/5 ms） */
+/* ---- 默认参数：速度单位 m/s（菜单 0.01 m/s 步进、显示两位小数）；按需修改后编译 ---- */
+#define APP_DEFAULT_CRUISE_SPEED_MPS 0.0f /* 直道巡航（m/s） */
+#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯（m/s） */
 
 /* 速度环参数不保存、不在菜单中调整，按需在此处修改默认值 */
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KI         0.0f     /* 速度环积分增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KD         0.0f     /* 速度环微分增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_OUT_LIMIT  12750.0f /* 输出限幅：PWM 比较值（±12750 = 85% 占空比） */
-#define APP_DEFAULT_SPEED_DEAD       0.0f     /* 误差死区（计数/5 ms），0 表示不启用 */
+#define APP_DEFAULT_SPEED_DEAD       0.0f     /* 误差死区（m/s），0 表示不启用 */
 
 #define APP_DEFAULT_STEER_KP         0.0f  /* 转向环线性比例 */
 #define APP_DEFAULT_STEER_KP2        0.0f  /* 转向环非线性比例（作用在 e*|e| 上） */
 #define APP_DEFAULT_STEER_KD         0.0f  /* 转向环误差微分 */
 #define APP_DEFAULT_STEER_KD2        0.0f  /* 转向环测量值微分（陀螺仪角速度） */
 #define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅：横偏天然在 [-1,1]，取 1.0 即不额外截断 */
-#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（脉冲/5 ms，对称） */
+#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（m/s，对称） */
 #define APP_DEFAULT_STEER_DEAD       0.00f /* 死区，0 表示不启用 */
 
 /* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
@@ -33,7 +33,7 @@
 #define APP_FLASH_SLOT_COUNT     (APP_FLASH_PARAM_BYTES / APP_FLASH_RECORD_BYTES) /* 512 槽 */
 
 #define APP_FLASH_MAGIC          0xA5U        /* 与空槽 0xFF 区分 */
-#define APP_FLASH_VERSION        3U           /* 格式版本：v3 速度为整数脉冲语义，不匹配跳过 */
+#define APP_FLASH_VERSION        4U           /* 格式版本：v4 速度为真实速度 m/s 语义，不匹配跳过 */
 #define APP_FLASH_WAIT_LOOPS     1000000UL    /* Flash 忙等待上限 */
 
 #define APP_PARAMS_SAVED_COUNT   6U           /* 记录数据：6 个 float = 24 B */
@@ -45,7 +45,7 @@ typedef struct
     uint8_t  version;      /* 记录格式版本（APP_FLASH_VERSION） */
     uint16_t seq;          /* 递增序号，512 槽内不会回绕；加载时取最大 */
     uint32_t crc32;        /* 覆盖本记录除该字段外全部字节的 CRC32 */
-    float    data[APP_PARAMS_SAVED_COUNT]; /* 0/1 两速度（整数脉冲转 float），2–5 转向 4 增益（见 s_saved_fields） */
+    float    data[APP_PARAMS_SAVED_COUNT]; /* 0/1 两速度（m/s），2–5 转向 4 增益（见 s_saved_fields） */
 } AppParamsRecord;
 
 /* 记录布局必须正好 32 B（1 个 Flash word），改字段时编译期报错 */
@@ -134,20 +134,13 @@ static bool app_params_program_flashword(uint32_t address, const uint32_t *data)
     return (timeout < APP_FLASH_WAIT_LOOPS);
 }
 
-/* Flash 中速度以 float 保存，加载时四舍五入回非负整数脉冲 */
-static uint16_t app_params_pulse_from_float(float value)
-{
-    if (value <= 0.0f) return 0U;
-    if (value >= 65535.0f) return 65535U;
-    return (uint16_t)(value + 0.5f);
-}
-
+/* Flash 中速度直接以 m/s 的 float 保存/恢复（计算不舍入，显示两位小数） */
 static void app_params_apply_saved(const float saved[APP_PARAMS_SAVED_COUNT])
 {
     uint8_t i;
 
-    g_app_params.cruise_speed_pulse = app_params_pulse_from_float(saved[0]);
-    g_app_params.turn_speed_pulse = app_params_pulse_from_float(saved[1]);
+    g_app_params.cruise_speed_mps = saved[0];
+    g_app_params.turn_speed_mps = saved[1];
     for (i = 0U; i < 4U; i++)
     {
         *s_saved_fields[i] = saved[2U + i];
@@ -201,8 +194,8 @@ static void app_params_load_flash(void)
 
 void app_params_restore_defaults(void)
 {
-    g_app_params.cruise_speed_pulse = APP_DEFAULT_CRUISE_SPEED_PULSE;
-    g_app_params.turn_speed_pulse = APP_DEFAULT_TURN_SPEED_PULSE;
+    g_app_params.cruise_speed_mps = APP_DEFAULT_CRUISE_SPEED_MPS;
+    g_app_params.turn_speed_mps = APP_DEFAULT_TURN_SPEED_MPS;
 
     g_app_params.speed_kp = APP_DEFAULT_SPEED_KP;
     g_app_params.speed_ki = APP_DEFAULT_SPEED_KI;
@@ -243,8 +236,8 @@ bool app_params_save(void)
     record.magic = APP_FLASH_MAGIC;
     record.version = APP_FLASH_VERSION;
     record.seq = (uint16_t)(s_record_seq + 1U);
-    record.data[0] = (float)g_app_params.cruise_speed_pulse;
-    record.data[1] = (float)g_app_params.turn_speed_pulse;
+    record.data[0] = g_app_params.cruise_speed_mps;
+    record.data[1] = g_app_params.turn_speed_mps;
     for (i = 0U; i < 4U; i++)
     {
         record.data[2U + i] = *s_saved_fields[i];

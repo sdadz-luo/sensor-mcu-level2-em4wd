@@ -22,23 +22,16 @@
 #define SCREEN_KEY_LEFT  2U
 #define SCREEN_KEY_RIGHT 3U
 
-/* ---- 菜单配置（速度以整数脉冲/5 ms 调参，仅在菜单显示对应真实速度） ---- */
+/* ---- 菜单配置（速度以 m/s 调参；仅设置与显示两位小数，内部计算不舍入；调参不设上限） ---- */
 #define SCREEN_MENU_ROW_MAX          8U     /* 标签/行数上限 */
 #define SCREEN_MENU_TEXT_SIZE        48U    /* 单行文本缓冲（字节） */
 #define SCREEN_MENU_STATUS_SIZE      32U    /* 系统页状态文本缓冲（字节） */
-#define SCREEN_MENU_STEP_SPEED_PULSE 1U     /* 速度步长（1 脉冲/5 ms） */
+#define SCREEN_MENU_STEP_SPEED_MPS   0.01f  /* 速度菜单步长（0.01 m/s） */
 #define SCREEN_MENU_STEP_STEER_KP    0.01f
 #define SCREEN_MENU_STEP_STEER_KP2   0.01f
 #define SCREEN_MENU_STEP_STEER_KD    0.01f
 #define SCREEN_MENU_STEP_STEER_KD2   0.001f /* 陀螺阻尼项量级小 */
-#define SCREEN_MENU_CRUISE_MAX_PULSE 47U    /* 空载 1.63 m/s≈47.6 脉冲，向下取 47 */
-#define SCREEN_MENU_TURN_MAX_PULSE   38U    /* 额定 1.30 m/s≈38.0 脉冲 */
-#define SCREEN_MENU_STEER_GAIN_MIN   (-10.0f) /* 兼容装车极性反向的负增益 */
-#define SCREEN_MENU_STEER_GAIN_MAX   10.0f
 #define SCREEN_SENSOR_REFRESH_MS     100U   /* 传感器页刷新周期（ms） */
-
-/* 仅菜单显示用：1 m/s ≈ 29.21 脉冲/5 ms（1560 计数/轮、轮周长 0.267 m、5 ms 周期） */
-#define SCREEN_PULSE_PER_MPS 29.21f
 
 /* 菜单当前页面 */
 typedef enum
@@ -148,13 +141,6 @@ static uint8_t screen_menu_item_count(void)
     }
 }
 
-static float screen_menu_clamp(float value, float min, float max)
-{
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
-}
-
 /* 浮点按定点整数格式化显示，避免引入浮点 printf */
 static void screen_menu_format_fixed(char *dst, size_t size, float value, uint8_t decimals)
 {
@@ -176,6 +162,15 @@ static void screen_menu_format_fixed(char *dst, size_t size, float value, uint8_
     }
 }
 
+/* 速度设置值规整到 0.01 m/s 步进（仅设置/显示用，控制计算仍用未舍入值） */
+static float screen_menu_round2(float value)
+{
+    float scaled = value * 100.0f;
+    int32_t whole = (int32_t)((scaled >= 0.0f) ? (scaled + 0.5f) : (scaled - 0.5f));
+
+    return (float)whole / 100.0f;
+}
+
 static void screen_menu_adjust(bool increase)
 {
     float delta_kp = increase ? SCREEN_MENU_STEP_STEER_KP : -SCREEN_MENU_STEP_STEER_KP;
@@ -185,61 +180,36 @@ static void screen_menu_adjust(bool increase)
 
     if (screen_menu_current == SCREEN_MENU_PAGE_SPEED)
     {
-        if (screen_menu_cursor == 0U)
+        /* 速度上限不设限，仅限制不能减到负值；每次按键后规整到 0.01 m/s 步进精度 */
+        if (screen_menu_cursor <= 1U)
         {
+            float *speed = (screen_menu_cursor == 0U) ? &g_app_params.cruise_speed_mps
+                                                      : &g_app_params.turn_speed_mps;
+
             if (increase)
             {
-                if (g_app_params.cruise_speed_pulse + SCREEN_MENU_STEP_SPEED_PULSE <= SCREEN_MENU_CRUISE_MAX_PULSE)
-                {
-                    g_app_params.cruise_speed_pulse += SCREEN_MENU_STEP_SPEED_PULSE;
-                }
+                *speed = screen_menu_round2(*speed + SCREEN_MENU_STEP_SPEED_MPS);
             }
-            else if (g_app_params.cruise_speed_pulse >= SCREEN_MENU_STEP_SPEED_PULSE)
+            else if (*speed >= SCREEN_MENU_STEP_SPEED_MPS)
             {
-                g_app_params.cruise_speed_pulse -= SCREEN_MENU_STEP_SPEED_PULSE;
+                *speed = screen_menu_round2(*speed - SCREEN_MENU_STEP_SPEED_MPS);
             }
-        }
-        else if (screen_menu_cursor == 1U)
-        {
-            if (increase)
+            else
             {
-                if (g_app_params.turn_speed_pulse + SCREEN_MENU_STEP_SPEED_PULSE <= SCREEN_MENU_TURN_MAX_PULSE)
-                {
-                    g_app_params.turn_speed_pulse += SCREEN_MENU_STEP_SPEED_PULSE;
-                }
-            }
-            else if (g_app_params.turn_speed_pulse >= SCREEN_MENU_STEP_SPEED_PULSE)
-            {
-                g_app_params.turn_speed_pulse -= SCREEN_MENU_STEP_SPEED_PULSE;
+                *speed = 0.0f;
             }
         }
     }
     else if (screen_menu_current == SCREEN_MENU_PAGE_STEER)
     {
+        /* 调参不设限制：增益按步长自由增减（可正可负） */
         switch (screen_menu_cursor)
         {
-            case 0U:
-                g_app_params.steer_kp = screen_menu_clamp(
-                    g_app_params.steer_kp + delta_kp,
-                    SCREEN_MENU_STEER_GAIN_MIN, SCREEN_MENU_STEER_GAIN_MAX);
-                break;
-            case 1U:
-                g_app_params.steer_kp2 = screen_menu_clamp(
-                    g_app_params.steer_kp2 + delta_kp2,
-                    SCREEN_MENU_STEER_GAIN_MIN, SCREEN_MENU_STEER_GAIN_MAX);
-                break;
-            case 2U:
-                g_app_params.steer_kd = screen_menu_clamp(
-                    g_app_params.steer_kd + delta_kd,
-                    SCREEN_MENU_STEER_GAIN_MIN, SCREEN_MENU_STEER_GAIN_MAX);
-                break;
-            case 3U:
-                g_app_params.steer_kd2 = screen_menu_clamp(
-                    g_app_params.steer_kd2 + delta_kd2,
-                    SCREEN_MENU_STEER_GAIN_MIN, SCREEN_MENU_STEER_GAIN_MAX);
-                break;
-            default:
-                break;
+            case 0U: g_app_params.steer_kp += delta_kp; break;
+            case 1U: g_app_params.steer_kp2 += delta_kp2; break;
+            case 2U: g_app_params.steer_kd += delta_kd; break;
+            case 3U: g_app_params.steer_kd2 += delta_kd2; break;
+            default: break;
         }
     }
 }
@@ -248,6 +218,7 @@ static void screen_menu_adjust(bool increase)
 static void screen_sensor_draw_row(uint8_t row, char *buf, size_t size)
 {
     char v1[16];
+    char v2[16];
     uint16_t raw[EM_TRACK_CH_COUNT] = {0};
     int32_t fl;
     int32_t fr;
@@ -268,16 +239,16 @@ static void screen_sensor_draw_row(uint8_t row, char *buf, size_t size)
             snprintf(buf, size, "编码器(5ms) BL:%ld BR:%ld", (long)bl, (long)br);
             break;
 
-        case 2U: /* 编码器速度（与目标同单位：脉冲/5 ms） */
-            fl = encoder_get_delta(ENCODER_FL);
-            fr = encoder_get_delta(ENCODER_FR);
-            snprintf(buf, size, "速度(脉冲/5ms) FL:%ld FR:%ld", (long)fl, (long)fr);
+        case 2U: /* 编码器真实速度（m/s，显示两位小数） */
+            screen_menu_format_fixed(v1, sizeof(v1), encoder_get_speed_mps(ENCODER_FL), 2U);
+            screen_menu_format_fixed(v2, sizeof(v2), encoder_get_speed_mps(ENCODER_FR), 2U);
+            snprintf(buf, size, "速度(m/s) FL:%s FR:%s", v1, v2);
             break;
 
         case 3U:
-            bl = encoder_get_delta(ENCODER_BL);
-            br = encoder_get_delta(ENCODER_BR);
-            snprintf(buf, size, "速度(脉冲/5ms) BL:%ld BR:%ld", (long)bl, (long)br);
+            screen_menu_format_fixed(v1, sizeof(v1), encoder_get_speed_mps(ENCODER_BL), 2U);
+            screen_menu_format_fixed(v2, sizeof(v2), encoder_get_speed_mps(ENCODER_BR), 2U);
+            snprintf(buf, size, "速度(m/s) BL:%s BR:%s", v1, v2);
             break;
 
         case 4U: /* 电磁原始数据：5 轮去极值平均后的四通道预归一化值 */
@@ -338,17 +309,13 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
         case SCREEN_MENU_PAGE_SPEED:
             if (row == 0U)
             {
-                screen_menu_format_fixed(value, sizeof(value),
-                                         (float)g_app_params.cruise_speed_pulse / SCREEN_PULSE_PER_MPS, 2U);
-                snprintf(buf, size, "%s直道:%u脉冲(%sm/s)", prefix,
-                         (unsigned int)g_app_params.cruise_speed_pulse, value);
+                screen_menu_format_fixed(value, sizeof(value), g_app_params.cruise_speed_mps, 2U);
+                snprintf(buf, size, "%s直道:%sm/s", prefix, value);
             }
             else if (row == 1U)
             {
-                screen_menu_format_fixed(value, sizeof(value),
-                                         (float)g_app_params.turn_speed_pulse / SCREEN_PULSE_PER_MPS, 2U);
-                snprintf(buf, size, "%s弯道:%u脉冲(%sm/s)", prefix,
-                         (unsigned int)g_app_params.turn_speed_pulse, value);
+                screen_menu_format_fixed(value, sizeof(value), g_app_params.turn_speed_mps, 2U);
+                snprintf(buf, size, "%s弯道:%sm/s", prefix, value);
             }
             else if (row == 2U) snprintf(buf, size, "%s返回", prefix);
             else buf[0] = '\0';

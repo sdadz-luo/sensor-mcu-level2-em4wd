@@ -399,7 +399,7 @@ def make_board_arch(png_path):
     d.multiline_text((635, 160), "PWM×4 / DIR×8\n/ STBY", font=font_small, fill=color_text, anchor="mm", align="center", spacing=2)
 
     # 底排
-    box(50, 330, 270, 430, "MG513×4\n电机")
+    box(50, 330, 270, 430, "MG310×4\n电机")
     arrow_down(260, 220, 328)
     d.text((125, 255), "M1–M4", font=font_small, fill=color_text, anchor="mm")
 

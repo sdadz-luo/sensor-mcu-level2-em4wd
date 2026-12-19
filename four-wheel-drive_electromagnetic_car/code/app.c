@@ -12,7 +12,7 @@
 /* 开始运行关屏后的发车延时：留反应时间；期间 g_app_running=false，采样继续、PWM 0 */
 #define APP_START_DELAY_MS 1000U
 
-/* VOFA 通道 0–7 依次对应 CtrlDebug 的 8 个字段，PC 端需按此顺序绑定 */
+/* VOFA 通道 0–7 依次对应 CtrlDebug 的 8 个字段（0–3/6 为速度/差速 m/s），PC 端按此顺序绑定 */
 #define APP_VOFA_CH_COUNT 8U
 
 /* 串口命令行解析缓冲：单次读取块与行缓冲大小（含 '\0'） */
@@ -29,13 +29,13 @@ static void app_vofa_send(void)
     float channels[APP_VOFA_CH_COUNT];
 
     ctrl_get_debug(&dbg);
-    channels[0] = dbg.left_target_pulse;
-    channels[1] = dbg.left_speed_pulse;
-    channels[2] = dbg.right_target_pulse;
-    channels[3] = dbg.right_speed_pulse;
+    channels[0] = dbg.left_target_mps;
+    channels[1] = dbg.left_speed_mps;
+    channels[2] = dbg.right_target_mps;
+    channels[3] = dbg.right_speed_mps;
     channels[4] = dbg.track_error;
     channels[5] = dbg.gyro_z_dps;
-    channels[6] = dbg.steer_output_pulse;
+    channels[6] = dbg.steer_output_mps;
     channels[7] = dbg.track_element;
 
     vofa_send(channels, (uint8_t)APP_VOFA_CH_COUNT);

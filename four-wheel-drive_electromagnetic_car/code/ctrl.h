@@ -4,7 +4,7 @@
 /**
   * @file    ctrl.h
   * @brief   控制层：四轮增量式速度 PID（5 ms）+ 双PD 转向（10 ms）+ 元素状态机与保护
-  *          速度统一为整数脉冲/5 ms（=5 ms 编码器计数增量）；参数取自 g_app_params
+  *          速度统一为真实速度 m/s（float，内部不舍入）；参数取自 g_app_params
   * @author  sdadz-luo
   */
 
@@ -18,29 +18,31 @@ typedef enum
 } TrackElement;
 
 /* 诊断快照：控制中断写、主循环 ctrl_get_debug 临界区拷贝；字段顺序即 VOFA 通道 0–7。
-   目标/实测/差速单位均为整数脉冲/5 ms（float 仅作传输，测量侧速为同侧两轮平均） */
+   目标/实测/差速单位均为真实速度 m/s（计算不舍入，VOFA 按 float 原值传输；
+   测量侧速为同侧两轮平均） */
 typedef struct
 {
-    float left_target_pulse;  /* 左目标速度（整数脉冲/5 ms，基础速度叠加差速后） */
-    float left_speed_pulse;   /* 左实测速度（脉冲/5 ms，同侧两轮平均） */
-    float right_target_pulse; /* 右目标速度（整数脉冲/5 ms，基础速度叠加差速后） */
-    float right_speed_pulse;  /* 右实测速度（脉冲/5 ms，同侧两轮平均） */
-    float track_error;        /* 电磁横偏 err ∈ [-1,1]（采样无效时为 0） */
-    float gyro_z_dps;         /* 陀螺 z 轴角速度 dps（IMU 异常时为 0） */
-    float steer_output_pulse; /* 转向差速 Δv（整数脉冲/5 ms） */
-    float track_element;      /* 当前赛道元素（TrackElement 枚举值） */
+    float left_target_mps;  /* 左目标速度（m/s，基础速度叠加差速后） */
+    float left_speed_mps;   /* 左实测速度（m/s，同侧两轮平均） */
+    float right_target_mps; /* 右目标速度（m/s，基础速度叠加差速后） */
+    float right_speed_mps;  /* 右实测速度（m/s，同侧两轮平均） */
+    float track_error;      /* 电磁横偏 err ∈ [-1,1]（采样无效时为 0） */
+    float gyro_z_dps;       /* 陀螺 z 轴角速度 dps（IMU 异常时为 0） */
+    float steer_output_mps; /* 转向差速 Δv（m/s） */
+    float track_element;    /* 当前赛道元素（TrackElement 枚举值） */
 } CtrlDebug;
 
 /* 初始化控制状态并按 g_app_params 当前值载入两环增益/限幅与基础目标；
    app_init 与每次菜单退出进入运行态前调用（清零 PID/起步/保护状态并吸收菜单新参数） */
 void ctrl_init(void);
 
-/* 5 ms 调用（仅运行态）：整数分频步进基础速度（起步/运行加速/减速三档），叠加整数差速，
-   四轮增量式 PID 以编码器整型脉冲为反馈，输出直接作 PWM 比较值（±12750=85%） */
+/* 5 ms 调用（仅运行态）：基础速度按起步/运行加速/减速三档物理加速度（m/s²）步进，
+   叠加转向差速 Δv（m/s），四轮增量式 PID 以编码器真实速度（m/s）为反馈，
+   输出直接作 PWM 比较值（±12750=85%） */
 void ctrl_speed_update(void);
 
 /* 10 ms 调用（仅运行态）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
-   读电磁横偏与陀螺 z 轴，更新元素状态机，双PD 解算差速并取整；
+   读电磁横偏与陀螺 z 轴，更新元素状态机，双PD 解算差速 Δv（m/s，不舍入）；
    电磁持续无效 100 ms 后降速至 0，IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
 

@@ -8,31 +8,30 @@
   */
 
 #include <stdbool.h>
-#include <stdint.h>
 
 typedef struct
 {
-    /* 速度统一为整数脉冲/5 ms（5 ms 编码器计数增量；1 脉冲≈0.03424 m/s，1 m/s≈29.21 脉冲）。
-       两速度可存 Flash、菜单以 1 脉冲步长调节并显示对应 m/s */
-    uint16_t cruise_speed_pulse; /* 直道巡航速度（整数脉冲/5 ms） */
-    uint16_t turn_speed_pulse;   /* 弯道/直角弯速度（整数脉冲/5 ms） */
+    /* 速度统一为真实速度 m/s（float，计算不舍入）；菜单以 0.01 m/s 步长调节、
+       屏幕显示两位小数，两速度可存 Flash */
+    float cruise_speed_mps; /* 直道巡航速度（m/s） */
+    float turn_speed_mps;   /* 弯道/直角弯速度（m/s） */
 
-    /* 速度环：增量式 PID，5 ms 周期、按每次调用整定；误差/输出同脉冲域，
+    /* 速度环：增量式 PID，5 ms 周期、按每次调用整定；误差单位 m/s，
        输出限幅直接为 PWM 比较值 ±12750（85%），无独立积分限幅；不存 Flash */
     float speed_kp;
     float speed_ki;
     float speed_kd;
     float speed_out_limit; /* ±12750 对称限幅 */
-    float speed_dead;      /* 误差死区（脉冲/5 ms），≤0 不启用 */
+    float speed_dead;      /* 误差死区（m/s），≤0 不启用 */
 
     /* 转向环：双PD，10 ms 周期；kp/kp2/kd 作用在 err∈[-1,1]，kd2 作用在陀螺 dps；
-       输出为左右差速 Δv（整数脉冲/5 ms）；kp/kp2/kd/kd2 可存 Flash */
+       输出为左右差速 Δv（m/s）；kp/kp2/kd/kd2 可存 Flash */
     float steer_kp;
     float steer_kp2;
     float steer_kd;
     float steer_kd2;
     float steer_err_limit; /* 比例项误差限幅（横偏上限 1.0） */
-    float steer_out_limit; /* 差速限幅（脉冲/5 ms，≤0 不限） */
+    float steer_out_limit; /* 差速限幅（m/s，≤0 不限） */
     float steer_dead;      /* 死区内仅保留 kd2 阻尼 */
 } AppParams;
 
