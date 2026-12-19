@@ -164,7 +164,8 @@ static void ctrl_update_measured_speed_debug(void)
     s_ctrl_debug.right_speed_mps = (right_count > 0U) ? (right_sum / (float)right_count) : 0.0f;
 }
 
-/* 元素状态机（10 ms 拍）：直道↔直角弯，连续确认 + 迟滞；圆环/坡道判据待实测数据 */
+/* 元素状态机（10 ms 拍）：直道↔直角弯，连续确认 + 迟滞；
+   圆环/坡道识别与处理延后，当前不自动进入 */
 static void ctrl_update_element(float err)
 {
     float abs_err = PID_ABS(err);
@@ -207,7 +208,7 @@ static void ctrl_update_element(float err)
             break;
 
         default:
-            /* TRACK_ROUNDABOUT / TRACK_SLOPE：首版不自动进入 */
+            /* TRACK_ROUNDABOUT / TRACK_SLOPE：延后，当前不自动进入 */
             break;
     }
 

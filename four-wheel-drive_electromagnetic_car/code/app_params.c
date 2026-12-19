@@ -6,11 +6,12 @@
 
 #include "headline.h"
 
-/* ---- 默认参数：速度单位 m/s（菜单 0.01 m/s 步进、显示两位小数）；按需修改后编译 ---- */
+/* ---- 默认参数：速度单位 m/s（菜单 0.01 m/s 步进、显示两位小数）；
+        速度环参数与转向 err_limit/out_limit/dead 不进菜单/Flash，在此修改后编译 ---- */
 #define APP_DEFAULT_CRUISE_SPEED_MPS 0.0f /* 直道巡航（m/s） */
 #define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯（m/s） */
 
-/* 速度环参数不保存、不在菜单中调整，按需在此处修改默认值 */
+/* 速度环参数不保存、不在菜单中调整（只改此处默认值） */
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KI         0.0f     /* 速度环积分增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KD         0.0f     /* 速度环微分增益（按每次调用计） */

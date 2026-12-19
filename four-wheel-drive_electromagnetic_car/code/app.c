@@ -128,7 +128,8 @@ void app_init(void)
     HAL_TIM_Base_Start_IT(&htim6);
 }
 
-/* 主循环：首次必停在菜单；串口 stop 停车回菜单；其余为 10 ms 时间片慢任务 */
+/* 主循环：首次必停在菜单；串口 stop 停车回菜单；其余为 10 ms 时间片慢任务
+   （按键只在阻塞菜单中消费，运行期不使用按键） */
 void app_main(void)
 {
     static bool first_cycle = true;     /* 上电首拍先进入菜单 */
@@ -145,7 +146,8 @@ void app_main(void)
 
     now_ms = HAL_GetTick();
 
-    /* 无符号差值比较，HAL_GetTick 回绕后仍正确 */
+    /* 无符号差值比较，HAL_GetTick 回绕后仍正确；
+       扫描仅维持按键状态机，按键事件只在 screen_menu() 中消费 */
     if (now_ms - key_last_ms >= KEY_SCAN_PERIOD_MS)
     {
         key_last_ms = now_ms;

@@ -36,7 +36,7 @@ static const key_pin_t key_pins[KEY_COUNT] = {
     KEY_PIN_0, KEY_PIN_1, KEY_PIN_2, KEY_PIN_3
 };
 
-/* 按键状态与事件表（全局可见，供菜单/主循环读取事件标志） */
+/* 按键状态与事件表（全局可见，供参数菜单读取按键状态；运行期不使用按键） */
 struct keys key[KEY_COUNT] = {0};
 
 /* 计时阈值换算为扫描周期数 */

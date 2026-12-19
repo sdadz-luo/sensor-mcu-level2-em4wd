@@ -34,7 +34,8 @@ bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
 /* 横偏 err=(A−B)/(A+B)：A=CH0+CH1、B=CH2+CH3，∈[-1,1]；无有效采样或总幅值 0 返回 0 */
 float em_track_get_error(void);
 
-/* 最近一次 update 是否有效（失效时横偏为 0，控制层据此降级） */
+/* 最近一次 update 是否有效（仅按采样链路完整性判定，低幅值/饱和幅值判据延后；
+   失效时横偏为 0，控制层据此降级） */
 bool em_track_is_valid(void);
 
 #endif /* EM_TRACK_H */
