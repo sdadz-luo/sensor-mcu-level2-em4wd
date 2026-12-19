@@ -51,7 +51,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
 | 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
-| 体积     | 2026-12-19 构建：Code=73884 B、RO=1532 B、RW=16 B、ZI=6276 B（Flash ≈72.2 KB / 128 KB = 56%；IROM1 限 112 KB，末尾 16 KB 为参数日志区） |
+| 体积     | 2026-12-19 构建：Code=73652 B、RO=1496 B、RW=16 B、ZI=6292 B（Flash ≈71.9 KB / 128 KB = 56%；IROM1 限 112 KB，末尾 16 KB 为参数日志区） |
 | 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
 
 **CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
@@ -116,7 +116,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 6. **TIM1/TIM8 的 PWM 输出受 MOE 门控**：HAL 的 `HAL_TIM_PWM_Start` 会自动置位；若改互补/刹车配置需显式核对。
 7. **TIM1 CCR 预装载**：H7 HAL 的 `TIM_OC_InitTypeDef` 无 OCPreload 字段、CubeMX 无该选项，代码用 `__HAL_TIM_ENABLE_OCxPRELOAD`。
 8. **CubeMX 重新生成会重置 Keil 工程选项**（MicroLIB、调试器、优化等级），每次生成后检查；自定义 scatter `four-wheel-drive_electromagnetic_car.sct`（IROM 0x1C000、`.ramfunc` 放 AXI SRAM）也需核对未被改回。
-9. **128 KB Flash 预算**：当前工程 Code=73884 B / RO=1532 B（≈72.2 KB，56%）；IROM1/自定义 scatter 限 `0x08000000` 起 `0x1C000`（112 KB），末尾 16 KB（`0x0801C000–0x0801FFFF`）留作参数追加日志（512 槽 × 32 B，运行期不链接不擦除；重新下载固件会擦除整扇区）；`.ramfunc` 放 AXI SRAM；-Os、MicroLIB、避免浮点 printf；大块数据放外部 QSPI。
+9. **128 KB Flash 预算**：当前工程 Code=73652 B / RO=1496 B（≈71.9 KB，56%）；IROM1/自定义 scatter 限 `0x08000000` 起 `0x1C000`（112 KB），末尾 16 KB（`0x0801C000–0x0801FFFF`）留作参数追加日志（512 槽 × 32 B，运行期不链接不擦除；重新下载固件会擦除整扇区）；`.ramfunc` 放 AXI SRAM；-Os、MicroLIB、避免浮点 printf；大块数据放外部 QSPI。
 10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
 11. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
 12. **TIM6 中断内不能依赖 HAL 的 SysTick 超时**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 中断内不会推进；不得在 TIM6 中断调用依赖 `HAL_GetTick` 超时的 HAL 阻塞接口。ADC 已改有界自旋等 EOC/EOS；`imu963ra.c` 的 SPI2 读写也已改为固定自旋上限的有界轮询（`IMU963RA_SPI_SPIN_LIMIT`，正常 13 字节 @7.5 MHz 约 15 µs，异常到上限返回 false），不再调用 HAL SPI 阻塞接口，可在 TIM6 控制中断中调用。
