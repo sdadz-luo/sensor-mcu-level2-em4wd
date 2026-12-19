@@ -36,7 +36,7 @@ typedef struct
     float kp2;              /* 非线性比例，作用于 err*|err| */
     float kd;               /* 误差微分 */
     float kd2;              /* 测量值微分（如陀螺仪角速度），独立输入 */
-    float err_limit;        /* 非线性项的误差限幅（绝对值），<= 0 表示不限 */
+    float err_limit;        /* 比例项（kp/kp2）误差限幅（绝对值），<= 0 表示不限；kd 项用未限幅 err */
     float out_limit;        /* 输出限幅（对称），<= 0 表示不限 */
     float dead;             /* 死区：|err| <= dead 时只保留 kd2 阻尼项 */
     /* 内部状态 */

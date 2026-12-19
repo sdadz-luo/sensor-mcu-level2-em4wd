@@ -14,6 +14,10 @@
 static TIM_HandleTypeDef *const s_encoder_timers[ENCODER_COUNT] = {
     &htim5, &htim3, &htim4, &htim8};
 
+/* 装车方向标定表（下标同 EncoderId）：+1 为默认相序，-1 翻转计数方向；
+   编码器 A/B 相接反或安装方向与车轮前进相反时，手动改对应项为 -1 */
+static const int8_t s_encoder_dir[ENCODER_COUNT] = {1, 1, 1, 1};
+
 /* 上一次计数：TIM5 存 32 位计数，其余三路只用低 16 位 */
 static uint32_t s_last_count[ENCODER_COUNT];
 
@@ -58,7 +62,7 @@ void encoder_update(void)
         }
 
         s_last_count[i] = count;
-        s_delta_count[i] = delta;
+        s_delta_count[i] = (int32_t)s_encoder_dir[i] * delta;
     }
 }
 

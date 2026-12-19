@@ -24,6 +24,10 @@ static const uint16_t s_motor_in1_pin[MOTOR_COUNT] = {
 static const uint16_t s_motor_in2_pin[MOTOR_COUNT] = {
     GPIO_PIN_4, GPIO_PIN_6, GPIO_PIN_8, GPIO_PIN_10};
 
+/* 装车方向标定表（下标同 MotorId）：+1 为 pwm>0 对应车轮前进，-1 翻转驱动方向；
+   电机线接反或安装方向与规定前进方向相反时，手动改对应项为 -1 */
+static const int8_t s_motor_dir[MOTOR_COUNT] = {1, 1, 1, 1};
+
 void motor_init(void)
 {
     uint8_t i;
@@ -47,8 +51,8 @@ void motor_set_pwm(MotorId id, float pwm)
 {
     uint32_t compare;
 
-    /* 带符号 PWM 比较值：符号定方向，|pwm| 即 CCR 计数值（0–15000 → 0–100% 占空比）；
-       先限幅到 ±MOTOR_PWM_MAX（±12750 = 85% 占空比） */
+    /* 先按驱动方向表翻转，再限幅到 ±MOTOR_PWM_MAX（±12750 = 85% 占空比） */
+    pwm *= (float)s_motor_dir[id];
     if (pwm > (float)MOTOR_PWM_MAX) pwm = (float)MOTOR_PWM_MAX;
     else if (pwm < -(float)MOTOR_PWM_MAX) pwm = -(float)MOTOR_PWM_MAX;
 

@@ -1,30 +1,32 @@
 /**
   * @file    imu963ra.c
-  * @brief   IMU963RA 六轴驱动（SPI2：PB12 软件片选，7.5 MHz，Mode 0）：
-  *          只移植陀螺仪 + 加速度计；寄存器配置沿用逐飞 zf_device_imu963ra
-  *          默认值，按 ST 官方 LSM6DSR 寄存器定义修正注释与 CTRL9_XL
+  * @brief   IMU963RA 六轴驱动（SPI2：PB12 软片选，7.5 MHz，Mode 0；不用磁力计/INT）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* 片选引脚（CubeMX 已配为推挽输出、初始高） */
-#define IMU963RA_CS_PORT GPIOB
-#define IMU963RA_CS_PIN  GPIO_PIN_12
-
-/* SPI 帧格式：地址字节 bit7 为读写标志（1 读 0 写），低 7 位为寄存器地址 */
+/* 片选与 SPI 帧格式：地址字节 bit7 为读写标志，低 7 位为寄存器地址 */
+#define IMU963RA_CS_PORT       GPIOB
+#define IMU963RA_CS_PIN        GPIO_PIN_12
 #define IMU963RA_SPI_READ_FLAG 0x80U
 #define IMU963RA_SPI_ADDR_MASK 0x7FU
 
-/* 单次 SPI 等待自旋上限（循环次数）：13 字节突发在 7.5 MHz 下约 15 µs，正常远低于该上限；
-   用固定自旋代替 HAL_GetTick 超时，TIM6 中断（SysTick 不推进）内调用也不会死等 */
+/* 单次标志等待自旋上限：TIM6 中断内不能用 HAL_GetTick 超时；
+   13 字节 @7.5 MHz 正常约 15 µs，超限返回 false */
 #define IMU963RA_SPI_SPIN_LIMIT 20000UL
 
 /* 初始化时序（沿用逐飞参考驱动） */
-#define IMU963RA_POWER_UP_DELAY_MS 10U /* 上电后等待内部电路启动 */
-#define IMU963RA_RESET_DELAY_MS    2U  /* 软复位后等待寄存器恢复默认 */
-#define IMU963RA_ID_RETRY_COUNT    5U  /* WHO_AM_I 失败重试次数：未插模块时最多阻塞约 50 ms */
-#define IMU963RA_ID_RETRY_DELAY_MS 10U /* 每次重试间隔 */
+#define IMU963RA_POWER_UP_DELAY_MS 10U
+#define IMU963RA_RESET_DELAY_MS    2U
+#define IMU963RA_ID_RETRY_COUNT    5U
+#define IMU963RA_ID_RETRY_DELAY_MS 10U
+
+/* 陀螺零偏（dps）：手动多次静止测量取平均后填入，imu963ra_read 输出时扣除；当前为 0 占位。
+   加速度计与重力相关且控制未使用，不做零偏扣除 */
+#define IMU963RA_GYRO_BIAS_X_DPS 0.0f
+#define IMU963RA_GYRO_BIAS_Y_DPS 0.0f
+#define IMU963RA_GYRO_BIAS_Z_DPS 0.0f
 
 /* 寄存器地址（LSM6DSR / IMU963RA，与逐飞参考驱动一致） */
 #define IMU963RA_REG_WHO_AM_I 0x0FU
@@ -45,30 +47,31 @@
 /* 软复位命令：CTRL3_C.bit0 sw_reset */
 #define IMU963RA_CMD_SOFT_RESET 0x01U
 
-/* 六轴初始化配置值（与逐飞参考驱动一致，跳过 INT1_CTRL 与磁力计 sensor hub 配置） */
-#define IMU963RA_CFG_CTRL1_XL 0x3CU /* ODR=52 Hz，量程 ±8 g */
-#define IMU963RA_CFG_CTRL2_G  0x5CU /* ODR=208 Hz，量程 ±2000 dps */
-#define IMU963RA_CFG_CTRL3_C  0x44U /* BDU=1（高低字节属同一采样）+ IF_INC=1（多字节地址自增） */
-#define IMU963RA_CFG_CTRL4_C  0x02U /* lpf1_sel_g=1：陀螺仪输出经 LPF1 */
-#define IMU963RA_CFG_CTRL5_C  0x00U /* 默认舍入模式，不自检、不开 ULP */
-#define IMU963RA_CFG_CTRL6_C  0x00U /* 加速度计高性能模式，关闭测试与去偏配置 */
-#define IMU963RA_CFG_CTRL7_G  0x00U /* 陀螺仪高性能模式，关闭高通滤波 */
-#define IMU963RA_CFG_CTRL9_XL 0x02U /* i3c_disable=1（逐飞写 0x01，在 LSM6DSR 为保留位） */
+/* 读取的寄存器配置值（与逐飞参考驱动一致；不加 INT 配置、不访问 sensor hub） */
+#define IMU963RA_CFG_CTRL1_XL 0x3CU /* ODR=52 Hz，±8 g */
+#define IMU963RA_CFG_CTRL2_G  0x5CU /* ODR=208 Hz，±2000 dps */
+#define IMU963RA_CFG_CTRL3_C  0x44U /* BDU=1 + IF_INC=1（多字节地址自增） */
+#define IMU963RA_CFG_CTRL4_C  0x02U /* lpf1_sel_g=1：陀螺输出经 LPF1 */
+#define IMU963RA_CFG_CTRL5_C  0x00U
+#define IMU963RA_CFG_CTRL6_C  0x00U
+#define IMU963RA_CFG_CTRL7_G  0x00U
+#define IMU963RA_CFG_CTRL9_XL 0x02U /* i3c_disable=1（逐飞 0x01 在 LSM6DSR 为保留位） */
 
-/* 量程换算系数（LSB / 物理单位）：±8 g 为 0.244 mg/LSB，±2000 dps 为 70 mdps/LSB */
+/* LSB 换算：±8 g 为 0.244 mg/LSB；±2000 dps 为 70 mdps/LSB */
 #define IMU963RA_ACC_LSB_PER_G    4098.0f
 #define IMU963RA_GYRO_LSB_PER_DPS 14.3f
 
-/* 突发读取布局：前 6 字节陀螺，后 6 字节加速度，每次 2 字节小端 */
+/* 突发布局：前 6 字节陀螺，后 6 字节加速度，小端 16 位 */
 #define IMU963RA_RAW_BYTES        12U
 #define IMU963RA_ACC_OFFSET_BYTES 6U
-/* 单次 SPI 传输最大长度：地址字节 + 12 字节数据 */
-#define IMU963RA_SPI_MAX_BYTES (1U + IMU963RA_RAW_BYTES)
+#define IMU963RA_SPI_MAX_BYTES    (1U + IMU963RA_RAW_BYTES)
 
-/* 模块是否已初始化成功：写于初始化阶段（TIM6 启动前），此后只读 */
+/* 初始化成功标记（初始化后只读）与陀螺零偏常量表 */
 static bool s_imu963ra_ready = false;
+static const float s_gyro_bias_dps[3] = {
+    IMU963RA_GYRO_BIAS_X_DPS, IMU963RA_GYRO_BIAS_Y_DPS, IMU963RA_GYRO_BIAS_Z_DPS};
 
-/* 有界自旋等待 SPI2 状态标志：置位返回 true，超过自旋上限返回 false */
+/* 有界自旋等待 SPI2 状态标志 */
 static bool imu963ra_spi_wait_flag(uint32_t flag)
 {
     uint32_t guard = IMU963RA_SPI_SPIN_LIMIT;
@@ -80,8 +83,8 @@ static bool imu963ra_spi_wait_flag(uint32_t flag)
     return true;
 }
 
-/* SPI2 全双工有界轮询收发：写 TSIZE → 使能并 CSTART → 逐字节等 TXP/RXP → 等 EOT；
-   不依赖 HAL_SPI 的 SysTick 超时（TIM6 中断内 SysTick 不推进），异常清标志并关闭 SPI 后返回 false */
+/* SPI2 全双工有界轮询收发：写 TSIZE → 使能/CSTART → 逐字节 TXP/RXP → EOT；
+   不依赖 SysTick 超时，完成或异常后清标志并关闭 SPE */
 static bool imu963ra_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t length)
 {
     uint16_t tx_index = 0U;
@@ -134,7 +137,7 @@ static bool imu963ra_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t lengt
     return ok;
 }
 
-/* 写单个寄存器：CS 低电平包住整帧，无论传输成败都恢复高电平 */
+/* 写单个寄存器（bit7=0）；CS 包住整帧 */
 static bool imu963ra_write_reg(uint8_t reg, uint8_t value)
 {
     uint8_t tx[2];
@@ -151,7 +154,7 @@ static bool imu963ra_write_reg(uint8_t reg, uint8_t value)
     return ok;
 }
 
-/* 连续读寄存器：单帧内完成地址字节 + 数据字节，依赖 CTRL3_C.IF_INC=1 地址自增 */
+/* 连续读寄存器（bit7=1）：单帧内地址字节 + 数据，依赖 IF_INC 地址自增 */
 static bool imu963ra_read_regs(uint8_t reg, uint8_t *data, uint16_t length)
 {
     uint8_t tx[IMU963RA_SPI_MAX_BYTES] = {0}; /* 地址字节之后的 0 仅用于产生读时钟 */
@@ -170,7 +173,7 @@ static bool imu963ra_read_regs(uint8_t reg, uint8_t *data, uint16_t length)
     return true;
 }
 
-/* 传感器输出为小端补码（低字节在前） */
+/* 传感器输出为小端补码 */
 static int16_t imu963ra_unpack_le16(const uint8_t *bytes)
 {
     return (int16_t)(((uint16_t)bytes[1] << 8) | (uint16_t)bytes[0]);
@@ -186,11 +189,11 @@ bool imu963ra_init(void)
 
     HAL_Delay(IMU963RA_POWER_UP_DELAY_MS);
 
-    /* 先软复位：清除上次运行残留的寄存器状态，不依赖上电默认值 */
+    /* 软复位清残留状态 */
     if (!imu963ra_write_reg(IMU963RA_REG_CTRL3_C, IMU963RA_CMD_SOFT_RESET)) return false;
     HAL_Delay(IMU963RA_RESET_DELAY_MS);
 
-    /* 有限重试读取芯片 ID：器件复位后需短暂启动，同时避免无模块时长时间阻塞 */
+    /* 有限重试读 WHO_AM_I：无模块时不长时间阻塞 */
     for (attempt = 0U; attempt < IMU963RA_ID_RETRY_COUNT; attempt++)
     {
         if (imu963ra_read_regs(IMU963RA_REG_WHO_AM_I, &who_am_i, 1U) &&
@@ -203,7 +206,7 @@ bool imu963ra_init(void)
     }
     if (!id_ok) return false;
 
-    /* 六轴配置：主板 IMU INT 未接，不配置 INT1_CTRL；磁力计不使用，不访问 sensor hub */
+    /* 配置六轴：INT 未接不配置，磁力计不使用 */
     if (!imu963ra_write_reg(IMU963RA_REG_CTRL1_XL, IMU963RA_CFG_CTRL1_XL)) return false;
     if (!imu963ra_write_reg(IMU963RA_REG_CTRL2_G, IMU963RA_CFG_CTRL2_G)) return false;
     if (!imu963ra_write_reg(IMU963RA_REG_CTRL3_C, IMU963RA_CFG_CTRL3_C)) return false;
@@ -224,12 +227,13 @@ bool imu963ra_read(float acc_g[3], float gyro_dps[3])
 
     if (!s_imu963ra_ready) return false;
 
-    /* 一次突发读完陀螺与加速度：两帧属于同一采样时刻，避免拆成两次传输产生时间差 */
+    /* 一次 12 字节突发取回六轴（陀螺在前、加速度在后），保证同一采样时刻 */
     if (!imu963ra_read_regs(IMU963RA_REG_OUTX_L_G, raw, IMU963RA_RAW_BYTES)) return false;
 
     for (i = 0U; i < 3U; i++)
     {
-        gyro_dps[i] = (float)imu963ra_unpack_le16(&raw[i * 2U]) / IMU963RA_GYRO_LSB_PER_DPS;
+        gyro_dps[i] = (float)imu963ra_unpack_le16(&raw[i * 2U]) / IMU963RA_GYRO_LSB_PER_DPS -
+                      s_gyro_bias_dps[i];
         acc_g[i] = (float)imu963ra_unpack_le16(&raw[IMU963RA_ACC_OFFSET_BYTES + i * 2U]) /
                    IMU963RA_ACC_LSB_PER_G;
     }

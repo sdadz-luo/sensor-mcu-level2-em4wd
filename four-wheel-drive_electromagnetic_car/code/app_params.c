@@ -1,15 +1,14 @@
 /**
   * @file    app_params.c
-  * @brief   参数表：默认值、内部 Flash 追加日志加载/保存
-  *          （仅保存两个速度 + steer_kp/kp2/kd/kd2 共 6 个 float）
+  * @brief   参数默认值与内部 Flash 追加日志加载/保存（仅 6 个持久化参数）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* ======================== 默认参数 ======================== */
-#define APP_DEFAULT_CRUISE_SPEED_MPS 0.0f /* 直道巡航速度默认值（m/s） */
-#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯速度默认值（m/s） */
+/* ---- 默认参数：速度单位整数脉冲/5 ms（菜单显示对应 m/s）；按需修改后编译 ---- */
+#define APP_DEFAULT_CRUISE_SPEED_PULSE 0U /* 直道巡航（脉冲/5 ms） */
+#define APP_DEFAULT_TURN_SPEED_PULSE   0U /* 弯道/直角弯（脉冲/5 ms） */
 
 /* 速度环参数不保存、不在菜单中调整，按需在此处修改默认值 */
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
@@ -22,24 +21,22 @@
 #define APP_DEFAULT_STEER_KP2        0.0f  /* 转向环非线性比例（作用在 e*|e| 上） */
 #define APP_DEFAULT_STEER_KD         0.0f  /* 转向环误差微分 */
 #define APP_DEFAULT_STEER_KD2        0.0f  /* 转向环测量值微分（陀螺仪角速度） */
-#define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅，略大于横偏上限 1.0 */
-#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（m/s，对称） */
+#define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅：横偏天然在 [-1,1]，取 1.0 即不额外截断 */
+#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（脉冲/5 ms，对称） */
 #define APP_DEFAULT_STEER_DEAD       0.00f /* 死区，0 表示不启用 */
 
-/* ======================== 内部 Flash 日志区 ========================
-   STM32H750 只有一个 128 KB 用户扇区（Sector 0），不能擦除存参数；
-   利用末尾 16 KB 做只追加日志，每条记录 32 B（1 个 32 B Flash word），
-   初始为 0xFF，直接编程下一个空槽，不擦除、不触碰固件。 */
-#define APP_FLASH_PARAM_BASE     0x0801C000UL /* 参数日志区起始地址：固件 112 KB 之后 */
-#define APP_FLASH_PARAM_BYTES    0x4000UL     /* 日志区大小：Flash 末尾 16 KB */
-#define APP_FLASH_RECORD_BYTES   32UL         /* 单条记录 32 B（1 个 32 B Flash word） */
-#define APP_FLASH_SLOT_COUNT     (APP_FLASH_PARAM_BYTES / APP_FLASH_RECORD_BYTES) /* 日志槽总数 512 */
+/* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
+        用末尾 16 KB（16 KB=512×32 B，不链接进固件）做只追加日志，初始全 0xFF ---- */
+#define APP_FLASH_PARAM_BASE     0x0801C000UL /* 日志区起址（固件 112 KB 之后） */
+#define APP_FLASH_PARAM_BYTES    0x4000UL     /* 日志区大小 16 KB */
+#define APP_FLASH_RECORD_BYTES   32UL         /* 单条记录 32 B = 1 个 Flash word */
+#define APP_FLASH_SLOT_COUNT     (APP_FLASH_PARAM_BYTES / APP_FLASH_RECORD_BYTES) /* 512 槽 */
 
-#define APP_FLASH_MAGIC          0xA5U        /* 非 0xFF，标记已写入的有效槽 */
-#define APP_FLASH_VERSION        2U           /* 记录格式版本，不匹配的记录加载时跳过 */
-#define APP_FLASH_WAIT_LOOPS     1000000UL    /* Flash 忙等待上限循环次数 */
+#define APP_FLASH_MAGIC          0xA5U        /* 与空槽 0xFF 区分 */
+#define APP_FLASH_VERSION        3U           /* 格式版本：v3 速度为整数脉冲语义，不匹配跳过 */
+#define APP_FLASH_WAIT_LOOPS     1000000UL    /* Flash 忙等待上限 */
 
-#define APP_PARAMS_SAVED_COUNT 6U /* 持久化到 Flash 的参数个数（6 个 float = 24 B） */
+#define APP_PARAMS_SAVED_COUNT   6U           /* 记录数据：6 个 float = 24 B */
 
 /* 一条 Flash 记录：8 B 头 + 24 B 数据 = 32 B（1 个 Flash word，无隐式填充） */
 typedef struct
@@ -48,29 +45,25 @@ typedef struct
     uint8_t  version;      /* 记录格式版本（APP_FLASH_VERSION） */
     uint16_t seq;          /* 递增序号，512 槽内不会回绕；加载时取最大 */
     uint32_t crc32;        /* 覆盖本记录除该字段外全部字节的 CRC32 */
-    float    data[APP_PARAMS_SAVED_COUNT]; /* 持久化参数值，字段顺序见 s_saved_fields */
+    float    data[APP_PARAMS_SAVED_COUNT]; /* 0/1 两速度（整数脉冲转 float），2–5 转向 4 增益（见 s_saved_fields） */
 } AppParamsRecord;
 
 /* 记录布局必须正好 32 B（1 个 Flash word），改字段时编译期报错 */
 typedef char app_params_record_size_check[(sizeof(AppParamsRecord) == APP_FLASH_RECORD_BYTES) ? 1 : -1];
 
-/* 全局参数表实例：app_params_init 填充后供菜单编辑与控制环读取 */
+/* 全局唯一参数表（单一事实源） */
 AppParams g_app_params;
 
-/* 持久化字段引用表：直接引用 g_app_params 成员，Flash 记录不再重复定义同名字段结构；
-   表格顺序即记录 data[] 的顺序，改动须同步 APP_FLASH_VERSION */
-static float *const s_saved_fields[APP_PARAMS_SAVED_COUNT] = {
-    &g_app_params.cruise_speed_mps,
-    &g_app_params.turn_speed_mps,
+/* 转向 4 增益字段指针（直接引用 g_app_params；记录 data[0..1] 两速度显式转换） */
+static float *const s_saved_fields[4] = {
     &g_app_params.steer_kp,
     &g_app_params.steer_kp2,
     &g_app_params.steer_kd,
     &g_app_params.steer_kd2,
 };
 
-/* Flash 日志区运行时状态（app_params_init 扫描后更新，仅 RAM） */
-static uint16_t s_record_seq; /* 最新有效记录的 seq，下次保存递增（512 槽内不会回绕） */
-static uint16_t s_next_slot;  /* 下一个可写槽下标，等于 APP_FLASH_SLOT_COUNT 表示日志已满 */
+static uint16_t s_record_seq; /* 最新有效记录 seq */
+static uint16_t s_next_slot;  /* 下一可写槽；=SLOT_COUNT 表示日志满 */
 
 static uint32_t app_params_crc32(const uint8_t *data, uint32_t length)
 {
@@ -98,11 +91,8 @@ static uint32_t app_params_record_crc(const AppParamsRecord *record)
     return app_params_crc32((const uint8_t *)&temp, (uint32_t)sizeof(temp));
 }
 
-/*
- * 在 AXI SRAM 中执行：H750 单 bank 编程 Flash 时不能从内部 Flash 取指，
- * 因此把 Flash word 写入与忙等待放在 .ramfunc 段（scatter 已放到 RAM）。
- * 调用前须 HAL_FLASH_Unlock，关中断；不调用任何 Flash 中的函数。
- */
+/* Flash word 编程必须在 RAM 执行：H750 单 bank 编程时不能从 Flash 取指。
+   调用方已 HAL_FLASH_Unlock 并关中断；内部只做寄存器操作/忙等，不调用 Flash 内函数 */
 __attribute__((section(".ramfunc"), noinline))
 static bool app_params_program_flashword(uint32_t address, const uint32_t *data)
 {
@@ -144,13 +134,23 @@ static bool app_params_program_flashword(uint32_t address, const uint32_t *data)
     return (timeout < APP_FLASH_WAIT_LOOPS);
 }
 
+/* Flash 中速度以 float 保存，加载时四舍五入回非负整数脉冲 */
+static uint16_t app_params_pulse_from_float(float value)
+{
+    if (value <= 0.0f) return 0U;
+    if (value >= 65535.0f) return 65535U;
+    return (uint16_t)(value + 0.5f);
+}
+
 static void app_params_apply_saved(const float saved[APP_PARAMS_SAVED_COUNT])
 {
     uint8_t i;
 
-    for (i = 0U; i < APP_PARAMS_SAVED_COUNT; i++)
+    g_app_params.cruise_speed_pulse = app_params_pulse_from_float(saved[0]);
+    g_app_params.turn_speed_pulse = app_params_pulse_from_float(saved[1]);
+    for (i = 0U; i < 4U; i++)
     {
-        *s_saved_fields[i] = saved[i];
+        *s_saved_fields[i] = saved[2U + i];
     }
 }
 
@@ -165,7 +165,7 @@ static void app_params_load_flash(void)
     s_record_seq = 0U;
     s_next_slot = (uint16_t)APP_FLASH_SLOT_COUNT;
 
-    /* Flash 日志区可能在 D-Cache 中留有旧数据，先整段失效 */
+    /* 日志区可能命中 D-Cache，先整段失效再扫描 */
     SCB_InvalidateDCache_by_Addr((volatile void *)APP_FLASH_PARAM_BASE,
                                  (int32_t)APP_FLASH_PARAM_BYTES);
 
@@ -176,7 +176,7 @@ static void app_params_load_flash(void)
 
         if (slot_ptr->magic == 0xFFU)
         {
-            /* 第一条空槽即追加位置；顺序追加，后面也都应为空 */
+            /* 顺序追加：首个空槽即下一写入位置 */
             if (s_next_slot == APP_FLASH_SLOT_COUNT) s_next_slot = (uint16_t)slot;
             continue;
         }
@@ -201,8 +201,8 @@ static void app_params_load_flash(void)
 
 void app_params_restore_defaults(void)
 {
-    g_app_params.cruise_speed_mps = APP_DEFAULT_CRUISE_SPEED_MPS;
-    g_app_params.turn_speed_mps = APP_DEFAULT_TURN_SPEED_MPS;
+    g_app_params.cruise_speed_pulse = APP_DEFAULT_CRUISE_SPEED_PULSE;
+    g_app_params.turn_speed_pulse = APP_DEFAULT_TURN_SPEED_PULSE;
 
     g_app_params.speed_kp = APP_DEFAULT_SPEED_KP;
     g_app_params.speed_ki = APP_DEFAULT_SPEED_KI;
@@ -243,9 +243,11 @@ bool app_params_save(void)
     record.magic = APP_FLASH_MAGIC;
     record.version = APP_FLASH_VERSION;
     record.seq = (uint16_t)(s_record_seq + 1U);
-    for (i = 0U; i < APP_PARAMS_SAVED_COUNT; i++)
+    record.data[0] = (float)g_app_params.cruise_speed_pulse;
+    record.data[1] = (float)g_app_params.turn_speed_pulse;
+    for (i = 0U; i < 4U; i++)
     {
-        record.data[i] = *s_saved_fields[i];
+        record.data[2U + i] = *s_saved_fields[i];
     }
     record.crc32 = app_params_record_crc(&record);
 
@@ -261,8 +263,7 @@ bool app_params_save(void)
     __set_PRIMASK(primask);
     if (!ok)
     {
-        /* 进入编程流程后该槽可能已被写过，跳过避免下次重复写脏槽；
-           仅解锁失败时槽仍为空，不浪费槽位 */
+        /* 已进入编程则该槽可能被写过，跳过；仅解锁失败时保留空槽 */
         if (program_attempted && (s_next_slot < APP_FLASH_SLOT_COUNT)) s_next_slot++;
         return false;
     }
