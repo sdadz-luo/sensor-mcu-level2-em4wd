@@ -22,11 +22,11 @@
 #define IMU963RA_ID_RETRY_COUNT    5U
 #define IMU963RA_ID_RETRY_DELAY_MS 10U
 
-/* 陀螺零偏（dps）：手动多次静止测量取平均后填入，imu963ra_read 输出时扣除；当前为 0 占位。
+/* 陀螺零偏（dps）：由静止采集数据平均测得（10293 点，VOFA+ 通道 I3–I5），imu963ra_read 输出时扣除。
    加速度计与重力相关且控制未使用，不做零偏扣除 */
-#define IMU963RA_GYRO_BIAS_X_DPS 0.0f
-#define IMU963RA_GYRO_BIAS_Y_DPS 0.0f
-#define IMU963RA_GYRO_BIAS_Z_DPS 0.0f
+#define IMU963RA_GYRO_BIAS_X_DPS  0.169706f
+#define IMU963RA_GYRO_BIAS_Y_DPS -0.310408f
+#define IMU963RA_GYRO_BIAS_Z_DPS -0.229547f
 
 /* 寄存器地址（LSM6DSR / IMU963RA，与逐飞参考驱动一致） */
 #define IMU963RA_REG_WHO_AM_I 0x0FU

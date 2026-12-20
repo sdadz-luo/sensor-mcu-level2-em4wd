@@ -115,7 +115,8 @@ void app_init(void)
 
     HAL_RCC_GetSysClockFreq();
 
-    /* 屏幕为发车必需外设（菜单入口），初始化失败直接进错误处理 */
+    /* 屏幕为发车必需外设（菜单入口）：上电调用驱动显示启动页并进入参数菜单；
+       菜单内屏幕发送/创建失败由 screen.c 直接进入 Error_Handler() */
     ips200pro_init();
     screen_init();
 

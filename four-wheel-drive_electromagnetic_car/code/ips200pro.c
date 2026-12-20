@@ -1,23 +1,27 @@
 /**
   * @file    ips200pro.c
   * @brief   IPS200PRO 协议屏驱动（移植自逐飞 zf_device_ips200pro，GPL-3.0 来源注记）：
-  *          SPI3 半双工只发送，软件 CS（PE10）/RST（PE12），不等待 INT、不读取 MISO；
-  *          覆盖逐飞参考实现除读取类外的全部写接口
+  *          SPI3 半双工只发送，软件 CS（PE10）/RST（PE12），PB4 输入上拉读取屏 INT 通讯就绪
+  *          （每包发送前等待 INT 高，带超时），不读取 MISO；覆盖全部写接口（全部组件与系统参数；
+  *          读取类接口依赖 MISO，硬件上不可用，未移植）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* 片选与复位引脚（CubeMX 已配为推挽输出、初始高） */
+/* 片选/复位/INT 引脚（CubeMX 已配推挽输出/输入上拉，INT 为普通 GPIO 轮询、非 EXTI） */
 #define IPS200PRO_CS_PORT   GPIOE
 #define IPS200PRO_CS_PIN    GPIO_PIN_10
 #define IPS200PRO_RST_PORT  GPIOE
 #define IPS200PRO_RST_PIN   GPIO_PIN_12
+#define IPS200PRO_INT_PORT  GPIOB
+#define IPS200PRO_INT_PIN   GPIO_PIN_4
 
 /* 时序与协议限制 */
 #define IPS200PRO_SPI_TIMEOUT_MS   100U  /* 单次发送超时；30 MHz 下 4 KB 约 1.1 ms */
 #define IPS200PRO_RST_LOW_MS       5U    /* 复位低电平保持（参考驱动时序） */
-#define IPS200PRO_RST_HIGH_MS      20U   /* 复位释放后等待屏启动（参考驱动时序） */
+#define IPS200PRO_RST_HIGH_MS      20U   /* 复位释放后延时（之后由 INT 等待保证屏就绪） */
+#define IPS200PRO_INT_TIMEOUT_MS   300U  /* INT 就绪等待超时（覆盖屏复位启动；超时返回失败不发送） */
 #define IPS200PRO_PACKET_MAX_BYTES 4096U /* 单包协议上限（参考驱动 IPS200PRO_SPI_LENGTH） */
 #define IPS200PRO_HEADER_BYTES     8U    /* 包头长度：cmd1、cmd2、CRC、组件 ID、4 字节总长 */
 #define IPS200PRO_FIXED_MAX_BYTES  12U   /* 定长数据最长 12 字节（图像矩形 6×2 字节） */
@@ -129,6 +133,23 @@ static uint8_t ips200pro_crc8(const uint8_t *data, uint32_t length)
 }
 #endif
 
+/* 发送前等待屏 INT 通讯就绪（高电平才可发送数据）：GPIO 输入上拉轮询，不使能 EXTI；
+   驱动只在主循环上下文调用，HAL_GetTick 正常计时；超时返回 false 不发送 */
+static bool ips200pro_wait_ready(void)
+{
+    uint32_t start = HAL_GetTick();
+
+    while (HAL_GPIO_ReadPin(IPS200PRO_INT_PORT, IPS200PRO_INT_PIN) == GPIO_PIN_RESET)
+    {
+        if ((uint32_t)(HAL_GetTick() - start) >= IPS200PRO_INT_TIMEOUT_MS)
+        {
+            return false;
+        }
+        HAL_Delay(1); /* 每 1 ms 查一次 INT，等待期间让出主循环 */
+    }
+    return true;
+}
+
 /* 阻塞发送一段字节；调用方负责片选 */
 static bool ips200pro_spi_send(const uint8_t *data, uint32_t length)
 {
@@ -141,7 +162,8 @@ static bool ips200pro_spi_send(const uint8_t *data, uint32_t length)
   * @param  fixed/fixed_len 定长数据（<= IPS200PRO_FIXED_MAX_BYTES，字节已按小端排好）
   * @param  payload/payload_len 变长负载（字符串或波形数组）
   * @note   包头长度字段为整包字节数（8 + fixed_len + payload_len），与参考驱动一致；
-  *         无 INT 应答，返回 true 仅表示 SPI 发送完成
+  *         每包前等待 PB4 INT 高（屏就绪）再发送，INT 超时返回 false；INT 非应答，
+  *         返回 true 仅表示已等到就绪并完成 SPI 发送
   */
 static bool ips200pro_send_packet(uint8_t cmd1, uint8_t cmd2, uint8_t widget_id,
                                   const uint8_t *fixed, uint8_t fixed_len,
@@ -156,6 +178,11 @@ static bool ips200pro_send_packet(uint8_t cmd1, uint8_t cmd2, uint8_t widget_id,
 
     uint32_t total_len = (uint32_t)IPS200PRO_HEADER_BYTES + (uint32_t)fixed_len + payload_len;
     if (total_len > IPS200PRO_PACKET_MAX_BYTES)
+    {
+        return false;
+    }
+
+    if (!ips200pro_wait_ready())
     {
         return false;
     }
