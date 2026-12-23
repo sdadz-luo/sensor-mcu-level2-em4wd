@@ -4,7 +4,7 @@
 /**
   * @file    ips200pro.h
   * @brief   IPS200PRO 协议屏驱动（移植自逐飞 zf_device_ips200pro，GPL-3.0 来源注记）：
-  *          SPI3 半双工只发送（PB3 SCK、PB5 MOSI、PE10 CS、PE12 RST，30 MHz），
+  *          SPI1 半双工只发送（PB3 SCK、PB5 MOSI、PE10 CS、PE12 RST，30 MHz），
   *          无 MISO；PB4 输入上拉读取屏 INT 通讯就绪（每包前等待高，带超时）；
   *          覆盖全部写接口（全部组件与系统参数；读取类接口依赖 MISO，硬件上不可用，未移植）
   *

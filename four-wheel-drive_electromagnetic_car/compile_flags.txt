@@ -19,6 +19,8 @@ Drivers/CMSIS/Device/ST/STM32H7xx/Include
 Drivers/CMSIS/Include
 -I
 code
+-I
+code/vl53l3cx
 -nostdlibinc
 -I
 C:/Path/toolchains/arm-gcc/arm-none-eabi/include

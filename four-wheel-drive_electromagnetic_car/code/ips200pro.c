@@ -1,7 +1,7 @@
 /**
   * @file    ips200pro.c
   * @brief   IPS200PRO 协议屏驱动（移植自逐飞 zf_device_ips200pro，GPL-3.0 来源注记）：
-  *          SPI3 半双工只发送，软件 CS（PE10）/RST（PE12），PB4 输入上拉读取屏 INT 通讯就绪
+  *          SPI1 半双工只发送，软件 CS（PE10）/RST（PE12），PB4 输入上拉读取屏 INT 通讯就绪
   *          （每包发送前等待 INT 高，带超时），不读取 MISO；覆盖全部写接口（全部组件与系统参数；
   *          读取类接口依赖 MISO，硬件上不可用，未移植）
   * @author  sdadz-luo
@@ -153,7 +153,7 @@ static bool ips200pro_wait_ready(void)
 /* 阻塞发送一段字节；调用方负责片选 */
 static bool ips200pro_spi_send(const uint8_t *data, uint32_t length)
 {
-    return HAL_SPI_Transmit(&hspi3, data, (uint16_t)length, IPS200PRO_SPI_TIMEOUT_MS) == HAL_OK;
+    return HAL_SPI_Transmit(&hspi1, data, (uint16_t)length, IPS200PRO_SPI_TIMEOUT_MS) == HAL_OK;
 }
 
 /**

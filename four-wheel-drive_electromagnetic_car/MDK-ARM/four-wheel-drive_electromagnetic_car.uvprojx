@@ -253,7 +253,7 @@
               <IROM>
                 <Type>1</Type>
                 <StartAddress>0x8000000</StartAddress>
-                <Size>0x1C000</Size>
+                <Size>0x20000</Size>
               </IROM>
               <XRAM>
                 <Type>0</Type>
@@ -278,7 +278,7 @@
               <OCR_RVCT4>
                 <Type>1</Type>
                 <StartAddress>0x8000000</StartAddress>
-                <Size>0x1C000</Size>
+                <Size>0x1c000</Size>
               </OCR_RVCT4>
               <OCR_RVCT5>
                 <Type>1</Type>
@@ -315,7 +315,7 @@
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
-            <Optim>1</Optim>
+            <Optim>6</Optim>
             <oTime>0</oTime>
             <SplitLS>0</SplitLS>
             <OneElfS>1</OneElfS>
@@ -341,7 +341,7 @@
               <MiscControls></MiscControls>
               <Define>USE_PWR_LDO_SUPPLY,USE_HAL_DRIVER,STM32H750xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../code</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc;../Drivers/STM32H7xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32H7xx/Include;../Drivers/CMSIS/Include;../code;../code/vl53l3cx</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -409,6 +409,62 @@
               <FileName>adc.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/adc.c</FilePath>
+              <FileOption>
+                <CommonProperty>
+                  <UseCPPCompiler>2</UseCPPCompiler>
+                  <RVCTCodeConst>0</RVCTCodeConst>
+                  <RVCTZI>0</RVCTZI>
+                  <RVCTOtherData>0</RVCTOtherData>
+                  <ModuleSelection>0</ModuleSelection>
+                  <IncludeInBuild>1</IncludeInBuild>
+                  <AlwaysBuild>2</AlwaysBuild>
+                  <GenerateAssemblyFile>2</GenerateAssemblyFile>
+                  <AssembleAssemblyFile>2</AssembleAssemblyFile>
+                  <PublicsOnly>2</PublicsOnly>
+                  <StopOnExitCode>11</StopOnExitCode>
+                  <CustomArgument></CustomArgument>
+                  <IncludeLibraryModules></IncludeLibraryModules>
+                  <ComprImg>1</ComprImg>
+                </CommonProperty>
+                <FileArmAds>
+                  <Cads>
+                    <interw>2</interw>
+                    <Optim>0</Optim>
+                    <oTime>2</oTime>
+                    <SplitLS>2</SplitLS>
+                    <OneElfS>2</OneElfS>
+                    <Strict>2</Strict>
+                    <EnumInt>2</EnumInt>
+                    <PlainCh>2</PlainCh>
+                    <Ropi>2</Ropi>
+                    <Rwpi>2</Rwpi>
+                    <wLevel>0</wLevel>
+                    <uThumb>2</uThumb>
+                    <uSurpInc>2</uSurpInc>
+                    <uC99>2</uC99>
+                    <uGnu>2</uGnu>
+                    <useXO>2</useXO>
+                    <v6Lang>0</v6Lang>
+                    <v6LangP>0</v6LangP>
+                    <vShortEn>2</vShortEn>
+                    <vShortWch>2</vShortWch>
+                    <v6Lto>2</v6Lto>
+                    <v6WtE>2</v6WtE>
+                    <v6Rtti>2</v6Rtti>
+                    <VariousControls>
+                      <MiscControls></MiscControls>
+                      <Define></Define>
+                      <Undefine></Undefine>
+                      <IncludePath></IncludePath>
+                    </VariousControls>
+                  </Cads>
+                </FileArmAds>
+              </FileOption>
+            </File>
+            <File>
+              <FileName>i2c.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Core/Src/i2c.c</FilePath>
               <FileOption>
                 <CommonProperty>
                   <UseCPPCompiler>2</UseCPPCompiler>
@@ -1191,6 +1247,16 @@
               <FilePath>..\code\motor.h</FilePath>
             </File>
             <File>
+              <FileName>nrf24.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\nrf24.c</FilePath>
+            </File>
+            <File>
+              <FileName>nrf24.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\code\nrf24.h</FilePath>
+            </File>
+            <File>
               <FileName>pid.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\code\pid.c</FilePath>
@@ -1211,6 +1277,16 @@
               <FilePath>..\code\screen.h</FilePath>
             </File>
             <File>
+              <FileName>tof.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\tof.c</FilePath>
+            </File>
+            <File>
+              <FileName>tof.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\code\tof.h</FilePath>
+            </File>
+            <File>
               <FileName>uart.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\code\uart.c</FilePath>
@@ -1229,6 +1305,131 @@
               <FileName>vofa.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\code\vofa.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>vl53l3cx</GroupName>
+          <Files>
+            <File>
+              <FileName>vl53l3cx.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53l3cx.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_api.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_api.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_api_calibration.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_api_calibration.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_api_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_api_core.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_api_debug.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_api_debug.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_api_preset_modes.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_api_preset_modes.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_core.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_core_support.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_core_support.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_dmax.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_dmax.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_hist_algos_gen3.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_hist_algos_gen3.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_hist_algos_gen4.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_hist_algos_gen4.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_hist_char.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_hist_char.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_hist_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_hist_core.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_hist_funcs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_hist_funcs.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_nvm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_nvm.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_nvm_debug.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_nvm_debug.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_platform.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_platform.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_platform_ipp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_platform_ipp.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_platform_log.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_platform_log.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_register_funcs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_register_funcs.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_sigma_estimate.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_sigma_estimate.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_silicon_core.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_silicon_core.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_wait.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_wait.c</FilePath>
+            </File>
+            <File>
+              <FileName>vl53lx_xtalk.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\vl53l3cx\vl53lx_xtalk.c</FilePath>
             </File>
           </Files>
         </Group>

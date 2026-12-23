@@ -28,6 +28,8 @@ CompileFlags:
     - 'Drivers/CMSIS/Include'
     - '-I'
     - 'code'
+    - '-I'
+    - 'code/vl53l3cx'
 
     # libc: 禁用宿主 libc, 使用 ARM GCC newlib
     - '-nostdlibinc'

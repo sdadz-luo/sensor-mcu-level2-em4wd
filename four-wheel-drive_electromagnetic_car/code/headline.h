@@ -20,7 +20,8 @@
 
 /* ---- CubeMX 生成外设头 ---- */
 #include "adc.h"     // IWYU pragma: export
-#include "spi.h"     /* hspi2 / hspi3：SPI2、SPI3 句柄 */ // IWYU pragma: export
+#include "i2c.h"     /* hi2c2：I2C2（ToF）句柄 */ // IWYU pragma: export
+#include "spi.h"     /* hspi1 屏 / hspi2 IMU / hspi3 NRF24 句柄 */ // IWYU pragma: export
 #include "tim.h"     // IWYU pragma: export
 #include "usart.h"   // IWYU pragma: export
 #include "gpio.h"    // IWYU pragma: export
@@ -35,6 +36,9 @@
 #include "em_track.h"   // IWYU pragma: export
 #include "imu963ra.h"   // IWYU pragma: export
 #include "ips200pro.h"  // IWYU pragma: export
+#include "nrf24.h"      // IWYU pragma: export
+#include "vl53l3cx.h"   /* ST VL53L3CX ULD/BSP 接口（tof.c 使用） */ // IWYU pragma: export
+#include "tof.h"        // IWYU pragma: export
 #include "key.h"        // IWYU pragma: export
 #include "screen.h"     // IWYU pragma: export
 #include "ctrl.h"       // IWYU pragma: export
