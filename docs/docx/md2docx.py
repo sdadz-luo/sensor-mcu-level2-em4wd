@@ -399,20 +399,22 @@ def make_board_arch(png_path):
     d.multiline_text((635, 160), "PWM×4 / DIR×8\n/ STBY", font=font_small, fill=color_text, anchor="mm", align="center", spacing=2)
 
     # 底排
-    box(50, 330, 270, 430, "MG310×4\n电机")
-    arrow_down(260, 220, 328)
+    box(30, 330, 220, 430, "MG310×4\n电机")
+    arrow_down(125, 220, 328)
     d.text((125, 255), "M1–M4", font=font_small, fill=color_text, anchor="mm")
 
-    box(320, 330, 520, 430, "编码器×4\n(3.3V)")
-    box(560, 330, 790, 430, "电磁调理板\n4 路模拟")
-    box(830, 330, 950, 430, "IMU\n963")
-    box(990, 330, 1080, 430, "屏\nIPS")
-    box(1120, 330, 1290, 430, "按键")
+    box(240, 330, 420, 430, "编码器×4\n(3.3V)")
+    box(440, 330, 640, 430, "电磁调理板\n4 路模拟")
+    box(660, 330, 770, 430, "IMU\n963")
+    box(790, 330, 890, 430, "屏\nIPS")
+    box(910, 330, 1010, 430, "按键")
+    box(1030, 330, 1190, 430, "NRF24\n(SPI3)")
+    box(1210, 330, 1390, 430, "ToF\n(I2C2)")
 
     # 核心板到底排各模块的总线
     line((1085, 220), (1085, 285))
-    line((420, 285), (1205, 285))
-    for x in (420, 675, 890, 1035, 1205):
+    line((125, 285), (1300, 285))
+    for x in (125, 330, 540, 715, 840, 960, 1110, 1300):
         arrow_down(x, 285, 328)
 
     im.save(png_path)

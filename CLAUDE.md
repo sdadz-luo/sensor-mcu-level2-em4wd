@@ -11,10 +11,10 @@
 | 库       | STM32CubeH7 HAL V1.13.1，CubeMX 6.17 生成工程                           |
 | 驱动     | TB6612 四路版（2 片 TB6612FNG，每路 1.2A 连续 / 3.2A 峰值）             |
 | 电机     | 轮趣科技 MG310P20 7.4V 1:20.409 + GMR 500 线编码器 ×4（3S 供电；GMR 电平须核对 3.3V 兼容；轮径 65 mm 已定：2026-12-19 称重车模+电机 511 g + 65 mm 轮 142 g = 653 g） |
-| 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI3，30 MHz，INT 接 PB4）、五向按键、USART1 调试串口 |
+| 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI1，30 MHz，INT 接 PB4）、五向按键、USART1 调试串口；新板修订增 NRF24L01+ 遥控接收（SPI3）与前置 VL53L3CX ToF（I2C2） |
 | 时钟     | SYSCLK 480 MHz（VOS0）；PLL2P 40 MHz → ADC；PLL3P 60 MHz → SPI123；TIM1/TIM6 定时器时钟 240 MHz |
 | 速度基线 | MG310P20 7.4V 额定（500/400 rpm）按 3S 11.1–12.6V 外推：空载 750–851 rpm、额定 600–681 rpm；65 mm 轮空载 2.55–2.90 m/s、额定 2.04–2.32 m/s（100% 占空比；85% 限幅约 ×0.85，额定 1.73–1.97 m/s）；车重 653 g（车模+电机 511 g + 65 mm 轮 142 g，未含电池/电路），20° 坡额定可支撑总重约 1.33 kg（余量约 0.68 kg） |
-| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）与主循环时间片调度（按键 10 ms / 串口调试 100 Hz）；按键扫描、IPS200PRO 协议屏驱动与启动页、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动（陀螺零偏为 `imu963ra.c` 手动标定常量）、四路编码器计数与真实速度换算驱动（MG310P20 GMR 500 线，40818 计数/车轮转，65 mm 轮，输出 m/s；方向表在 `encoder.c`）、电磁四通道采样与横偏解算、TB6612 四路电机驱动（方向表在 `motor.c`）、主循环参数菜单（上电必停在菜单、串口 stop 直接停车回到菜单、选开始运行关屏延时约 1 s 后恢复；速度统一真实速度 m/s，float 计算不舍入，菜单 0.01 m/s 步进、两位小数显示、不设上限；转向 KP/KP2/KD/KD2 不设限 + 传感器数据只读页）与内部 Flash 追加日志保存、`ctrl` 控制层（四轮速度增量式 PID（m/s）、双PD 转向（Δv m/s 不舍入）、直道/直角弯元素状态机、电磁失效降速、逐轮堵转降额（0.31/0.05 m/s）、基础速度三档物理加速度步进缓启动（1.0/2.05/5.14 m/s²）；左右归属表在 `ctrl.c`）已实现；屏幕为发车必需外设（上电显示启动页后进入阻塞参数菜单，菜单内屏幕发送/创建失败进 Error_Handler）；屏 INT 接 PB4（GPIO 输入上拉，驱动每包前等待 INT 高，超时返回失败）；`g_app_params` 默认速度/转向增益/转向差速限幅当前为 0，装车标定与实车整定待做；屏幕与按键只在非运行态使用（运行期关屏、不设仪表盘且不消费按键），速度环参数与转向限幅/死区不进菜单/Flash 只改 `app_params.c` 默认值，圆环/坡道识别、电磁幅值有效性判据、自动停车、接近开关驱动延后（2026-12-19 确认）；2026-12-20 构建 0 Error / 0 Warning（Code=73772 B、RO=1496 B、RW=16 B、ZI=6292 B ≈ 72.0 KB Flash）；核心板桌面驱动实测通过（USART1 收发、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；主板已开板（引脚固定），待整机实测。**2026-12-19 固件已同步方案：电机 MG310P20 7.4V 1:20.409 GMR 500 线 ×4、3S 供电、轮径 65 mm（车模+电机 511 g + 65 mm 轮 142 g = 653 g），速度域 m/s，Flash version=4（此前未保存过数据）** |
+| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）与主循环时间片调度（按键 10 ms / 串口调试 100 Hz）；按键扫描、IPS200PRO 协议屏驱动与启动页、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动（陀螺零偏为 `imu963ra.c` 手动标定常量）、四路编码器计数与真实速度换算驱动（MG310P20 GMR 500 线，40818 计数/车轮转，65 mm 轮，输出 m/s；方向表在 `encoder.c`）、电磁四通道采样与横偏解算、TB6612 四路电机驱动（方向表在 `motor.c`）、主循环参数菜单（上电必停在菜单、串口 stop 直接停车回到菜单、选开始运行关屏延时约 1 s 后恢复；速度统一真实速度 m/s，float 计算不舍入，菜单 0.01 m/s 步进、两位小数显示、不设上限；转向 KP/KP2/KD/KD2 不设限 + 传感器数据只读页）与内部 Flash 追加日志保存、`ctrl` 控制层（四轮速度增量式 PID（m/s）、双PD 转向（Δv m/s 不舍入）、直道/直角弯元素状态机、电磁失效降速、逐轮堵转降额（0.31/0.05 m/s）、基础速度三档物理加速度步进缓启动（1.0/2.05/5.14 m/s²）；左右归属表在 `ctrl.c`）已实现；屏幕为发车必需外设（上电显示启动页后进入阻塞参数菜单，菜单内屏幕发送/创建失败进 Error_Handler）；屏 INT 接 PB4（GPIO 输入上拉，驱动每包前等待 INT 高，超时返回失败）；`g_app_params` 默认速度/转向增益/转向差速限幅当前为 0，装车标定与实车整定待做；屏幕与按键只在非运行态使用（运行期关屏、不设仪表盘且不消费按键），速度环参数与转向限幅/死区不进菜单/Flash 只改 `app_params.c` 默认值，圆环/坡道识别、电磁幅值有效性判据、自动停车、接近开关驱动延后（2026-12-19 确认）；2026-12-20 构建 0 Error / 0 Warning（Code=73772 B、RO=1496 B、RW=16 B、ZI=6292 B ≈ 72.0 KB Flash）；核心板桌面驱动实测通过（USART1 收发、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；主板已开板（引脚固定），待整机实测。**2026-12-19 固件已同步方案：电机 MG310P20 7.4V 1:20.409 GMR 500 线 ×4、3S 供电、轮径 65 mm（车模+电机 511 g + 65 mm 轮 142 g = 653 g），速度域 m/s，Flash version=4（此前未保存过数据）**；**2026-12-23 新板修订方案 A 已定（见 `docs/二级项目整体方案规划.md` v0.40 3.3 节）：屏 SPI3→SPI1（引脚不变），SPI3 接 NRF24L01+ 遥控接收（PC10–PC12/PA15/PB0/PC0），I2C2 经电平转换接前置 JH-dT2510-I2C ToF（PB10/PB11/PA8/PC1，模块 VIN=5 V）；主板待重新打板、CubeMX/固件待同步** |
 
 **单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测与线圈（原理、线圈制作安装、系统验收）以 `docs/电磁检测方案.md` 为准；调理板（电路、BOM、电源、接口、逐级调试）以 `docs/调理板设计方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
@@ -30,7 +30,10 @@ docs/                                      # 项目文档
 ├── 主板设计方案.md                         # 主板画板规范：引脚总表/电源树/模块接口/评审清单
 ├── 软件配置方案.md                         # CubeMX 逐外设配置参数、验证步骤与实测方法
 ├── 任务书缺口清单.md                       # 任务书要求缺口与补齐方向
-└── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA）
+├── docx/                                   # 三份硬件方案导出的 Word 版（由 md2docx.py 从 .md 生成）
+├── 任务书/                                 # 课程下发任务书与实施方案（只读参考）
+├── 原理图和尺寸图/                         # 核心板原理图/机械尺寸/实物图、遥控器原理图、底板尺寸图
+└── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA / ToF / NRF24L01+）
 four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 ├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
 ├── .clangd / compile_flags.txt   # VS Code clangd 配置（由 uvprojx 经 keil-clangd-setup 生成，勿删）
@@ -75,7 +78,9 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 调试串口 USART1（唯一，走核心板烧录口） | PA9(TX)/PA10(RX) |
 | STBY | PD11（两片 TB6612 并联） |
 | 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
-| IPS200PRO 屏（SPI3 只发送，30 MHz） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)/PB4(INT，GPIO 输入上拉) |
+| IPS200PRO 屏（SPI1 只发送，30 MHz；新板修订，引脚不变） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)/PB4(INT，GPIO 输入上拉) |
+| NRF24L01+ 遥控接收（SPI3，7.5 MHz；新板修订） | PC10(SCK)/PC11(MISO)/PC12(MOSI)、PA15(CSN)、PB0(CE)、PC0(IRQ，可选) |
+| 前置 ToF JH-dT2510-I2C（I2C2；新板修订） | PB10(SCL)/PB11(SDA)、PC1(GPIO1/INT，可选)、PA8(XSHUT)；J8 6P 顺序 1=VIN(5V)/2=GND/3=SCL/4=SDA/5=GPIO1/6=XSHUT；模块 SCL/SDA 为 5V 域需主板 I2C 电平转换，XSHUT/GPIO1 为 3.3V 域且模块内 10k 上拉（主板不加下拉） |
 | 蜂鸣器 | 本版不配置（PE8 预留，未分配） |
 | 5 ms 时基（200 Hz） | TIM6（内部；速度环 5 ms，转向环 10 ms） |
 
@@ -84,6 +89,7 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 - 编码器 3.3V 供电，直连 MCU IO；内部上拉已启用（PA7 仅 3.3V 耐受，必须 3.3V 供电）
 - PA13/PA14 走核心板 SWD 烧录口，不可占用；PA9/PA10 被烧录口串口占用，主板不可他用
 - PB4 接 IPS200PRO 屏 INT（GPIO 输入上拉、轮询通讯就绪，不使能 EXTI；Serial Wire 调试下 PB4 可作 GPIO）；驱动 `ips200pro.c` 每包前等待 INT 高，超时返回 false（见 `docs/软件配置方案.md` 3.5 节）
+- **新板修订（方案 A，2026-12-23，待重新打板、CubeMX/固件同步）**：屏改用 SPI1（PB3/PB5/PB4/PE10/PE12 引脚不变）；SPI3 改接 NRF24L01+（PC10=SCK、PC11=MISO、PC12=MOSI、PA15=CSN、PB0=CE、PC0=IRQ，PC10–PC12 与核心板 TF 卡座共线不得插卡）；I2C2（PB10=SCL、PB11=SDA）经主板 I2C 电平转换接 J8 5V 侧 SCL/SDA，PA8=XSHUT、PC1=GPIO1/INT 接前置 JH-dT2510-I2C ToF（VL53L3CX/VI5300 兼容；J8 6P 顺序 VIN(5V)/GND/SCL/SDA/GPIO1/XSHUT 与模块 1:1 直连；模块内 XSHUT/GPIO1 10k 上拉至 3.3V，主板 XSHUT 不加下拉；位置环建议 10–20 cm），固定车前侧朝前（拓展 1 位置环演示、拓展 3 避障、遥控模式持续避障检测）；TF 卡座禁用、板载 W25Q64 不使用（PB6 若引出加 10k 上拉保证 /CS 高）。已开板 v0.37 主板与现有固件仍按旧分配（屏 SPI3），以 `docs/二级项目整体方案规划.md` v0.40 3.3 节为准
 - 所有模块物理位置与朝向装车后确定：FL/FR/BL/BR 为板级逻辑通道名，电磁通道↔线圈位置/极性、IMU 安装轴/符号、车轮正方向均装车后按实车标定（方向表在 `motor.c`/`encoder.c`，左右归属与陀螺轴下标在 `ctrl.c`，电磁通道分组在 `em_track.c`），代码不预设物理摆放
 
 ## 五、HAL 关键接口与工程约定
