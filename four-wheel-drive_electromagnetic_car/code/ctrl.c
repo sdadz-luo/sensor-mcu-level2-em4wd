@@ -37,16 +37,6 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
 #define CTRL_EM_INVALID_STOP_TICKS 10U /* 连续无效 10 拍（100 ms）→ 基础目标 0 */
 #define CTRL_GYRO_Z_AXIS           2U  /* 陀螺输出数组下标（z 轴，装车标定） */
 
-/* ---- 逐轮堵转保护（5 ms 拍；阈值单位 m/s）----
-   目标>0.31 m/s、实测<0.05 m/s、PID 输出>30% 满幅连续 80 拍（400 ms）
-   → 该轮 PWM×0.3 保持 200 拍（1 s） */
-#define CTRL_STALL_DERATE_FACTOR     0.3f
-#define CTRL_STALL_TARGET_MIN_MPS    0.31f
-#define CTRL_STALL_FEEDBACK_MAX_MPS  0.05f
-#define CTRL_STALL_PWM_MIN           (CTRL_STALL_DERATE_FACTOR * (float)MOTOR_PWM_MAX)
-#define CTRL_STALL_TRIGGER_TICKS     80U
-#define CTRL_STALL_DERATE_TICKS      200U
-
 /* 仅 TIM6 控制中断在运行态读写；菜单/停车态中断跳过本模块并输出 PWM 0 */
 static CtrlDebug s_ctrl_debug; /* 主循环经 ctrl_get_debug 临界区拷贝 */
 static pid_inc_t s_speed_pid[CTRL_WHEEL_COUNT];
@@ -70,9 +60,6 @@ static uint8_t s_turn_exit_cnt;
 static uint8_t s_em_invalid_cnt;
 static bool s_fail_safe; /* 电磁持续失效降速（基础目标 0） */
 
-static uint16_t s_stall_cnt[CTRL_WHEEL_COUNT];  /* 满足堵转判据的连续拍数 */
-static uint16_t s_derate_cnt[CTRL_WHEEL_COUNT]; /* 降额剩余拍数 */
-
 /* 按物理加速度步进基础速度：上升按起步/运行加速档，下降用减速档，到位钳住不超调 */
 static void ctrl_step_base(CtrlBaseSpeed *base, bool launching)
 {
@@ -80,7 +67,14 @@ static void ctrl_step_base(CtrlBaseSpeed *base, bool launching)
 
     if (base->now_mps < base->goal_mps)
     {
-        step = (launching ? CTRL_START_ACCEL_MPS2 : CTRL_RUN_ACCEL_MPS2) * CTRL_SPEED_TICK_S;
+        if (launching)
+        {
+            step = CTRL_START_ACCEL_MPS2 * CTRL_SPEED_TICK_S;
+        }
+        else
+        {
+            step = CTRL_RUN_ACCEL_MPS2 * CTRL_SPEED_TICK_S;
+        }
         base->now_mps += step;
         if (base->now_mps > base->goal_mps) base->now_mps = base->goal_mps;
     }
@@ -106,13 +100,19 @@ static void ctrl_apply_element_speed(void)
 
     if (!s_fail_safe)
     {
-        base_mps = (s_element == TRACK_STRAIGHT) ? g_app_params.cruise_speed_mps
-                                                 : g_app_params.turn_speed_mps;
+        if (s_element == TRACK_STRAIGHT)
+        {
+            base_mps = g_app_params.cruise_speed_mps;
+        }
+        else
+        {
+            base_mps = g_app_params.turn_speed_mps;
+        }
     }
     ctrl_set_base_goal(base_mps, base_mps);
 }
 
-/* 复位两环 PID、步进/差速/起步保护状态（每次进入运行态前调用） */
+/* 复位两环 PID、步进/差速/失效保护状态（每次进入运行态前调用） */
 static void ctrl_reset_runtime(void)
 {
     uint8_t i;
@@ -120,8 +120,6 @@ static void ctrl_reset_runtime(void)
     for (i = 0U; i < CTRL_WHEEL_COUNT; i++)
     {
         pid_inc_reset(&s_speed_pid[i]);
-        s_stall_cnt[i] = 0U;
-        s_derate_cnt[i] = 0U;
     }
     pid_dual_reset(&s_steer_pid);
     s_base_left.now_mps = 0.0f;
@@ -160,15 +158,29 @@ static void ctrl_update_measured_speed_debug(void)
             right_count++;
         }
     }
-    s_ctrl_debug.left_speed_mps = (left_count > 0U) ? (left_sum / (float)left_count) : 0.0f;
-    s_ctrl_debug.right_speed_mps = (right_count > 0U) ? (right_sum / (float)right_count) : 0.0f;
+    if (left_count > 0U)
+    {
+        s_ctrl_debug.left_speed_mps = left_sum / (float)left_count;
+    }
+    else
+    {
+        s_ctrl_debug.left_speed_mps = 0.0f;
+    }
+    if (right_count > 0U)
+    {
+        s_ctrl_debug.right_speed_mps = right_sum / (float)right_count;
+    }
+    else
+    {
+        s_ctrl_debug.right_speed_mps = 0.0f;
+    }
 }
 
 /* 元素状态机（10 ms 拍）：直道↔直角弯，连续确认 + 迟滞；
    圆环/坡道识别与处理延后，当前不自动进入 */
 static void ctrl_update_element(float err)
 {
-    float abs_err = PID_ABS(err);
+    float abs_err = pid_abs(err);
     TrackElement next = s_element;
 
     switch (s_element)
@@ -217,34 +229,6 @@ static void ctrl_update_element(float err)
         s_element = next;
         ctrl_apply_element_speed();
     }
-}
-
-/* 逐轮堵转判据/降额：返回本拍 PWM 缩放（1.0 正常、0.3 降额） */
-static float ctrl_stall_apply(uint8_t wheel, float target_mps, float feedback_mps, float pwm)
-{
-    if (s_derate_cnt[wheel] > 0U)
-    {
-        s_derate_cnt[wheel]--;
-        return CTRL_STALL_DERATE_FACTOR;
-    }
-
-    if ((PID_ABS(target_mps) > CTRL_STALL_TARGET_MIN_MPS)
-        && (PID_ABS(feedback_mps) < CTRL_STALL_FEEDBACK_MAX_MPS)
-        && (PID_ABS(pwm) > CTRL_STALL_PWM_MIN))
-    {
-        s_stall_cnt[wheel]++;
-        if (s_stall_cnt[wheel] >= CTRL_STALL_TRIGGER_TICKS)
-        {
-            s_stall_cnt[wheel] = 0U;
-            s_derate_cnt[wheel] = CTRL_STALL_DERATE_TICKS;
-            return CTRL_STALL_DERATE_FACTOR;
-        }
-    }
-    else
-    {
-        s_stall_cnt[wheel] = 0U;
-    }
-    return 1.0f;
 }
 
 void ctrl_init(void)
@@ -297,15 +281,20 @@ void ctrl_speed_update(void)
 
     for (i = 0U; i < CTRL_WHEEL_COUNT; i++)
     {
-        float target_mps = (s_wheel_side[i] == CTRL_SIDE_LEFT) ? left_target_mps
-                                                                : right_target_mps;
+        float target_mps;
         float feedback_mps = encoder_get_speed_mps((EncoderId)i);
-        float pwm;
-        float scale;
+        int32_t pwm;
 
-        pwm = pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
-        scale = ctrl_stall_apply(i, target_mps, feedback_mps, pwm);
-        motor_set_pwm((MotorId)i, pwm * scale);
+        if (s_wheel_side[i] == CTRL_SIDE_LEFT)
+        {
+            target_mps = left_target_mps;
+        }
+        else
+        {
+            target_mps = right_target_mps;
+        }
+        pwm = (int32_t)pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
+        motor_set_pwm((MotorId)i, pwm);
     }
 
     s_ctrl_debug.left_target_mps = left_target_mps;

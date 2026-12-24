@@ -145,13 +145,38 @@ static uint8_t screen_menu_item_count(void)
 /* 浮点按定点整数格式化显示，避免引入浮点 printf */
 static void screen_menu_format_fixed(char *dst, size_t size, float value, uint8_t decimals)
 {
-    uint32_t scale = (decimals == 3U) ? 1000U : 100U;
-    float scaled = value * (float)scale;
-    int32_t rounded = (int32_t)(scaled + ((scaled >= 0.0f) ? 0.5f : -0.5f));
-    uint32_t magnitude = (rounded < 0) ? (uint32_t)(-rounded) : (uint32_t)rounded;
-    uint32_t whole = magnitude / scale;
-    uint32_t frac = magnitude % scale;
-    const char *sign = (rounded < 0) ? "-" : "";
+    uint32_t scale = 100U;
+    float scaled;
+    int32_t rounded;
+    uint32_t magnitude;
+    uint32_t whole;
+    uint32_t frac;
+    const char *sign = "";
+
+    if (decimals == 3U)
+    {
+        scale = 1000U;
+    }
+    scaled = value * (float)scale;
+    if (scaled >= 0.0f)
+    {
+        rounded = (int32_t)(scaled + 0.5f);
+    }
+    else
+    {
+        rounded = (int32_t)(scaled - 0.5f);
+    }
+    if (rounded < 0)
+    {
+        magnitude = (uint32_t)(-rounded);
+        sign = "-";
+    }
+    else
+    {
+        magnitude = (uint32_t)rounded;
+    }
+    whole = magnitude / scale;
+    frac = magnitude % scale;
 
     if (decimals == 3U)
     {
@@ -167,25 +192,46 @@ static void screen_menu_format_fixed(char *dst, size_t size, float value, uint8_
 static float screen_menu_round2(float value)
 {
     float scaled = value * 100.0f;
-    int32_t whole = (int32_t)((scaled >= 0.0f) ? (scaled + 0.5f) : (scaled - 0.5f));
+    int32_t whole;
+
+    if (scaled >= 0.0f)
+    {
+        whole = (int32_t)(scaled + 0.5f);
+    }
+    else
+    {
+        whole = (int32_t)(scaled - 0.5f);
+    }
 
     return (float)whole / 100.0f;
 }
 
 static void screen_menu_adjust(bool increase)
 {
-    float delta_kp = increase ? SCREEN_MENU_STEP_STEER_KP : -SCREEN_MENU_STEP_STEER_KP;
-    float delta_kp2 = increase ? SCREEN_MENU_STEP_STEER_KP2 : -SCREEN_MENU_STEP_STEER_KP2;
-    float delta_kd = increase ? SCREEN_MENU_STEP_STEER_KD : -SCREEN_MENU_STEP_STEER_KD;
-    float delta_kd2 = increase ? SCREEN_MENU_STEP_STEER_KD2 : -SCREEN_MENU_STEP_STEER_KD2;
+    float delta_kp = -SCREEN_MENU_STEP_STEER_KP;
+    float delta_kp2 = -SCREEN_MENU_STEP_STEER_KP2;
+    float delta_kd = -SCREEN_MENU_STEP_STEER_KD;
+    float delta_kd2 = -SCREEN_MENU_STEP_STEER_KD2;
+
+    if (increase)
+    {
+        delta_kp = SCREEN_MENU_STEP_STEER_KP;
+        delta_kp2 = SCREEN_MENU_STEP_STEER_KP2;
+        delta_kd = SCREEN_MENU_STEP_STEER_KD;
+        delta_kd2 = SCREEN_MENU_STEP_STEER_KD2;
+    }
 
     if (screen_menu_current == SCREEN_MENU_PAGE_SPEED)
     {
         /* 速度上限不设限，仅限制不能减到负值；每次按键后规整到 0.01 m/s 步进精度 */
         if (screen_menu_cursor <= 1U)
         {
-            float *speed = (screen_menu_cursor == 0U) ? &g_app_params.cruise_speed_mps
-                                                      : &g_app_params.turn_speed_mps;
+            float *speed = &g_app_params.turn_speed_mps;
+
+            if (screen_menu_cursor == 0U)
+            {
+                speed = &g_app_params.cruise_speed_mps;
+            }
 
             if (increase)
             {
@@ -265,10 +311,17 @@ static void screen_sensor_draw_row(uint8_t row, char *buf, size_t size)
             break;
 
         case 6U: /* 电磁处理结果：归一化横偏与采样有效标志 */
+        {
+            unsigned int valid = 0U;
+
             screen_menu_format_fixed(v1, sizeof(v1), em_track_get_error(), 3U);
-            snprintf(buf, size, "横偏:%s 有效:%u", v1,
-                     (unsigned int)(em_track_is_valid() ? 1U : 0U));
+            if (em_track_is_valid())
+            {
+                valid = 1U;
+            }
+            snprintf(buf, size, "横偏:%s 有效:%u", v1, valid);
             break;
+        }
 
         case 7U:
             snprintf(buf, size, "左键返回");
@@ -293,7 +346,11 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
 
     if (row == screen_menu_cursor)
     {
-        prefix = screen_menu_edit ? ">> " : ">  ";
+        prefix = ">  ";
+        if (screen_menu_edit)
+        {
+            prefix = ">> ";
+        }
     }
 
     switch (screen_menu_current)
@@ -360,9 +417,14 @@ static void screen_menu_draw(void)
     const uint16_t *labels;
     uint8_t i;
 
-    labels = (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
-                 ? screen_sensor_labels
-                 : screen_menu_labels;
+    if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
+    {
+        labels = screen_sensor_labels;
+    }
+    else
+    {
+        labels = screen_menu_labels;
+    }
     for (i = 0U; i < SCREEN_MENU_ROW_MAX; i++)
     {
         screen_menu_draw_row(i, buf, sizeof(buf));
@@ -417,8 +479,14 @@ static bool screen_menu_handle_key(uint8_t key_id)
 
     if (key_id == SCREEN_KEY_UP)
     {
-        screen_menu_cursor = (screen_menu_cursor == 0U) ? (uint8_t)(count - 1U)
-                                                        : (uint8_t)(screen_menu_cursor - 1U);
+        if (screen_menu_cursor == 0U)
+        {
+            screen_menu_cursor = (uint8_t)(count - 1U);
+        }
+        else
+        {
+            screen_menu_cursor = (uint8_t)(screen_menu_cursor - 1U);
+        }
         screen_menu_dirty = true;
     }
     else if (key_id == SCREEN_KEY_DOWN)
@@ -472,9 +540,15 @@ static bool screen_menu_handle_key(uint8_t key_id)
         {
             if (screen_menu_cursor == 0U)
             {
-                bool saved = app_params_save();
-                snprintf(screen_menu_status, sizeof(screen_menu_status), "%s",
-                         saved ? "已保存到Flash" : "保存失败(日志满/写错)");
+                if (app_params_save())
+                {
+                    snprintf(screen_menu_status, sizeof(screen_menu_status), "%s", "已保存到Flash");
+                }
+                else
+                {
+                    snprintf(screen_menu_status, sizeof(screen_menu_status), "%s",
+                             "保存失败(日志满/写错)");
+                }
                 screen_menu_dirty = true;
             }
             else if (screen_menu_cursor == 1U)

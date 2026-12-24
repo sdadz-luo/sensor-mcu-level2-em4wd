@@ -75,7 +75,14 @@ static bool nrf24_execute(uint8_t command, const uint8_t *tx_data,
     tx[0] = command;
     for (i = 0U; i < length; i++)
     {
-        tx[1U + i] = (tx_data != NULL) ? tx_data[i] : NRF24_CMD_NOP;
+        if (tx_data != NULL)
+        {
+            tx[1U + i] = tx_data[i];
+        }
+        else
+        {
+            tx[1U + i] = NRF24_CMD_NOP;
+        }
     }
     memset(rx, 0, sizeof(rx));
 

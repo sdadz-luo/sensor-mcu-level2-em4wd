@@ -141,9 +141,14 @@ bool tof_read(TofResult *result)
     }
 
     result->distance_mm = best;
-    result->target_count = (uint8_t)((zone->NumberOfTargets > VL53L3CX_NB_TARGET_PER_ZONE)
-                                         ? VL53L3CX_NB_TARGET_PER_ZONE
-                                         : zone->NumberOfTargets);
+    if (zone->NumberOfTargets > VL53L3CX_NB_TARGET_PER_ZONE)
+    {
+        result->target_count = (uint8_t)VL53L3CX_NB_TARGET_PER_ZONE;
+    }
+    else
+    {
+        result->target_count = (uint8_t)zone->NumberOfTargets;
+    }
     result->valid = found;
     return true;
 }

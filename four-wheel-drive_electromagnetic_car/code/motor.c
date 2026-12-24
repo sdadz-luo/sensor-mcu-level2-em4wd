@@ -47,25 +47,25 @@ void motor_init(void)
     }
 }
 
-void motor_set_pwm(MotorId id, float pwm)
+void motor_set_pwm(MotorId id, int32_t pwm)
 {
     uint32_t compare;
 
     /* 先按驱动方向表翻转，再限幅到 ±MOTOR_PWM_MAX（±12750 = 85% 占空比） */
-    pwm *= (float)s_motor_dir[id];
-    if (pwm > (float)MOTOR_PWM_MAX) pwm = (float)MOTOR_PWM_MAX;
-    else if (pwm < -(float)MOTOR_PWM_MAX) pwm = -(float)MOTOR_PWM_MAX;
+    pwm *= (int32_t)s_motor_dir[id];
+    if (pwm > (int32_t)MOTOR_PWM_MAX) pwm = (int32_t)MOTOR_PWM_MAX;
+    else if (pwm < -(int32_t)MOTOR_PWM_MAX) pwm = -(int32_t)MOTOR_PWM_MAX;
 
-    compare = (uint32_t)((pwm >= 0.0f) ? pwm : -pwm);
-
-    if (pwm >= 0.0f)
+    if (pwm >= 0)
     {
+        compare = (uint32_t)pwm;
         /* 正值 = 正转：IN1 高、IN2 低 */
         HAL_GPIO_WritePin(GPIOD, s_motor_in1_pin[id], GPIO_PIN_SET);
         HAL_GPIO_WritePin(GPIOD, s_motor_in2_pin[id], GPIO_PIN_RESET);
     }
     else
     {
+        compare = (uint32_t)(-pwm);
         /* 负值 = 反转：IN1 低、IN2 高 */
         HAL_GPIO_WritePin(GPIOD, s_motor_in1_pin[id], GPIO_PIN_RESET);
         HAL_GPIO_WritePin(GPIOD, s_motor_in2_pin[id], GPIO_PIN_SET);

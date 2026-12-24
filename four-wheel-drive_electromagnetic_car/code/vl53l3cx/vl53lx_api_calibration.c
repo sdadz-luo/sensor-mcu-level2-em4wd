@@ -909,7 +909,9 @@ VL53LX_Error   VL53LX_run_hist_xtalk_extraction(
 			VL53LX_DEVICECONFIGLEVEL_CUSTOMER_ONWARDS);
 
 	MaxId = pdev->tuning_parms.tp_hist_merge_max_size - 1;
-	nbloops = (MergeEnabled == 0 ? 1 : 2);
+	nbloops = 1;
+	if (MergeEnabled != 0)
+		nbloops = 2;
 	for (k = 0; k < nbloops; k++) {
 
 		VL53LX_hist_xtalk_extract_data_init(

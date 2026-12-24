@@ -148,7 +148,11 @@ bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT])
 
 float em_track_get_error(void)
 {
-    return s_sample_valid ? s_track_error : 0.0f;
+    if (s_sample_valid)
+    {
+        return s_track_error;
+    }
+    return 0.0f;
 }
 
 bool em_track_is_valid(void)

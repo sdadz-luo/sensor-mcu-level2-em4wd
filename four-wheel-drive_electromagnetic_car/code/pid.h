@@ -10,8 +10,15 @@
   * 所有增益均按「每次调用」计，与调用周期绑定：换周期须换算，否则积分/微分强度会变。
   */
 
-/* 绝对值：不引 <math.h>，参数须为无副作用的表达式（宏会求值两次） */
-#define PID_ABS(x)      ((x) < 0.0f ? -(x) : (x))
+/* 绝对值：不引 <math.h> */
+static inline float pid_abs(float x)
+{
+    if (x < 0.0f)
+    {
+        return -x;
+    }
+    return x;
+}
 
 /* ---------------- 增量式 PID ---------------- */
 typedef struct

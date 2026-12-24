@@ -79,7 +79,12 @@ static VL53LX_Error select_offset_per_vcsel(VL53LX_LLDriverData_t *pdev,
 
 	isc = pdev->ll_state.cfg_internal_stream_count;
 	if (status == VL53LX_ERROR_NONE)
-		*poffset = (isc & 0x01) ? tA : tB;
+	{
+		if ((isc & 0x01) != 0U)
+			*poffset = tA;
+		else
+			*poffset = tB;
+	}
 
 	return status;
 }
@@ -2345,11 +2350,13 @@ UPDATE_DYNAMIC_CONFIG:
 
 
 			for (i = 0; i < VL53LX_MAX_USER_ZONES; i++) {
-				pzone_cfg->bin_config[i] =
-				((pdev->ll_state.cfg_internal_stream_count)
-						& 0x01) ?
-					VL53LX_ZONECONFIG_BINCONFIG__HIGHAMB :
-					VL53LX_ZONECONFIG_BINCONFIG__LOWAMB;
+				if (((pdev->ll_state.cfg_internal_stream_count) & 0x01) != 0) {
+					pzone_cfg->bin_config[i] =
+						VL53LX_ZONECONFIG_BINCONFIG__HIGHAMB;
+				} else {
+					pzone_cfg->bin_config[i] =
+						VL53LX_ZONECONFIG_BINCONFIG__LOWAMB;
+				}
 			}
 
 			if (status == VL53LX_ERROR_NONE)

@@ -38,7 +38,7 @@ float pid_inc_calc(pid_inc_t *p, float target, float now)
 
     /* 死区：进入死区后不再调节，保持上次输出。
      * 增量式靠累加消静差，死区只用来抑制执行器在目标附近的反复抖动 */
-    if (p->dead > 0.0f && PID_ABS(p->err) <= p->dead) {
+    if (p->dead > 0.0f && pid_abs(p->err) <= p->dead) {
         return p->out;
     }
 
@@ -97,12 +97,12 @@ float pid_dual_calc(pid_dual_t *p, float err, float d_measure)
         if (e < -p->err_limit) e = -p->err_limit;
     }
 
-    if (p->dead > 0.0f && PID_ABS(p->err) <= p->dead) {
+    if (p->dead > 0.0f && pid_abs(p->err) <= p->dead) {
         /* 死区内去掉比例项，只留测量值微分做阻尼 */
         p->out = p->kd2 * d_measure;
     } else {
         p->out = p->kp  * e                              /* 线性比例 */
-               + p->kp2 * e * PID_ABS(e)                 /* 非线性比例：大误差额外加强 */
+               + p->kp2 * e * pid_abs(e)                 /* 非线性比例：大误差额外加强 */
                + p->kd  * (p->err - p->err_last)         /* 误差微分 */
                + p->kd2 * d_measure;                     /* 测量值微分（角速度直接测量） */
     }

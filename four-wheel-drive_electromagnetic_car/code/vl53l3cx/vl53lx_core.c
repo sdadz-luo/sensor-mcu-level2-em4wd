@@ -4829,7 +4829,9 @@ VL53LX_Error VL53LX_compute_histo_merge_nb(
 	uint8_t i, timing;
 	uint8_t sum = 0;
 
-	timing = (pdev->hist_data.bin_seq[0] == 7 ? 1 : 0);
+	timing = 0;
+	if (pdev->hist_data.bin_seq[0] == 7)
+		timing = 1;
 	for (i = 0; i < VL53LX_BIN_REC_SIZE; i++)
 		if (pdev->multi_bins_rec[i][timing][7] > 0)
 			sum++;

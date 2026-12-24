@@ -50,7 +50,7 @@ typedef struct
 } AppParamsRecord;
 
 /* 记录布局必须正好 32 B（1 个 Flash word），改字段时编译期报错 */
-typedef char app_params_record_size_check[(sizeof(AppParamsRecord) == APP_FLASH_RECORD_BYTES) ? 1 : -1];
+typedef char app_params_record_size_check[2 * (sizeof(AppParamsRecord) == APP_FLASH_RECORD_BYTES) - 1];
 
 /* 全局唯一参数表（单一事实源） */
 AppParams g_app_params;

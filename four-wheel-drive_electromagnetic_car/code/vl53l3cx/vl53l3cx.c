@@ -271,8 +271,8 @@ int32_t VL53L3CX_ConfigProfile(VL53L3CX_Object_t *pObj, VL53L3CX_ProfileConfig_t
   }
   else
   {
-    pObj->IsAmbientEnabled = (pConfig->EnableAmbient == 0U) ? 0U : 1U;
-    pObj->IsSignalEnabled = (pConfig->EnableSignal == 0U) ? 0U : 1U;
+    pObj->IsAmbientEnabled = (uint8_t)(pConfig->EnableAmbient != 0U);
+    pObj->IsSignalEnabled = (uint8_t)(pConfig->EnableSignal != 0U);
 
     ret = VL53L3CX_OK;
   }

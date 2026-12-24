@@ -126,7 +126,14 @@ static uint8_t ips200pro_crc8(const uint8_t *data, uint32_t length)
         crc ^= data[i];
         for (uint8_t bit = 0U; bit < 8U; bit++)
         {
-            crc = (crc & 0x80U) ? (uint8_t)((crc << 1) ^ 0x07U) : (uint8_t)(crc << 1);
+            if ((crc & 0x80U) != 0U)
+            {
+                crc = (uint8_t)((crc << 1) ^ 0x07U);
+            }
+            else
+            {
+                crc = (uint8_t)(crc << 1);
+            }
         }
     }
     return crc;
@@ -788,7 +795,16 @@ bool ips200pro_image_display(uint16_t image_id, const void *image,
         send_width = width;
         send_height = height;
         send_type = (uint8_t)image_type;
-        uint32_t bytes_per_pixel = (image_type == IMAGE_RGB565) ? 2U : 1U;
+        uint32_t bytes_per_pixel;
+
+        if (image_type == IMAGE_RGB565)
+        {
+            bytes_per_pixel = 2U;
+        }
+        else
+        {
+            bytes_per_pixel = 1U;
+        }
         image_size = (uint32_t)width * (uint32_t)height * bytes_per_pixel;
     }
 
@@ -804,7 +820,16 @@ bool ips200pro_image_display(uint16_t image_id, const void *image,
                          (uint32_t)sizeof(fixed);
     do
     {
-        uint32_t chunk = (image_size > max_chunk) ? max_chunk : image_size;
+        uint32_t chunk;
+
+        if (image_size > max_chunk)
+        {
+            chunk = max_chunk;
+        }
+        else
+        {
+            chunk = image_size;
+        }
         if (!ips200pro_send_packet(IPS200PRO_CMD_WIDGET_IMAGE, IPS200PRO_COMMON_CMD_VALUE,
                                    (uint8_t)image_id, fixed, (uint8_t)sizeof(fixed),
                                    image_data, chunk))
