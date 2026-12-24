@@ -10,13 +10,22 @@
 | 主控     | STM32H750VBT6 核心板（鹿小班 LXB750VB-P1，480 MHz，128 KB Flash / 1 MB RAM）  |
 | 库       | STM32CubeH7 HAL V1.13.1，CubeMX 6.17 生成工程                           |
 | 驱动     | TB6612 四路版（2 片 TB6612FNG，每路 1.2A 连续 / 3.2A 峰值）             |
-| 电机     | 轮趣科技 MG310P20 7.4V 1:20.409 + GMR 500 线编码器 ×4（3S 供电；GMR 电平须核对 3.3V 兼容；轮径 65 mm 已定：2026-12-19 称重车模+电机 511 g + 65 mm 轮 142 g = 653 g） |
-| 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI1，30 MHz，INT 接 PB4）、五向按键、USART1 调试串口；新板修订增 NRF24L01+ 遥控接收（SPI3）与前置 VL53L3CX ToF（I2C2） |
+| 电机     | 轮趣科技 MG310P20 7.4V 1:20.409 + GMR 500 线编码器 ×4（3S 供电；GMR 电平须核对 3.3V 兼容；轮径 65 mm：车模+电机 511 g + 65 mm 轮 142 g = 653 g） |
+| 外设     | IMU963RA（SPI2，7.5 MHz）、逐飞 IPS200PRO 2.0 寸协议屏（SPI1，30 MHz，INT 接 PB4）、NRF24L01+ 遥控接收（SPI3，7.5 MHz）、前置 JH-dT2510-I2C ToF（VL53L3CX，I2C2，400 kHz）、五向按键、USART1 调试串口 |
 | 时钟     | SYSCLK 480 MHz（VOS0）；PLL2P 40 MHz → ADC；PLL3P 60 MHz → SPI123；TIM1/TIM6 定时器时钟 240 MHz |
-| 速度基线 | MG310P20 7.4V 额定（500/400 rpm）按 3S 11.1–12.6V 外推：空载 750–851 rpm、额定 600–681 rpm；65 mm 轮空载 2.55–2.90 m/s、额定 2.04–2.32 m/s（100% 占空比；85% 限幅约 ×0.85，额定 1.73–1.97 m/s）；车重 653 g（车模+电机 511 g + 65 mm 轮 142 g，未含电池/电路），20° 坡额定可支撑总重约 1.33 kg（余量约 0.68 kg） |
-| 当前状态 | CubeMX 外设配置完成；`code/` 14 模块已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`，TIM6 5 ms 节拍调度（`isr.c`）与主循环时间片调度（按键 10 ms / 串口调试 100 Hz）；按键扫描、IPS200PRO 协议屏驱动与启动页、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动（陀螺零偏为 `imu963ra.c` 手动标定常量）、四路编码器计数与真实速度换算驱动（MG310P20 GMR 500 线，40818 计数/车轮转，65 mm 轮，输出 m/s；方向表在 `encoder.c`）、电磁四通道采样与横偏解算、TB6612 四路电机驱动（方向表在 `motor.c`）、主循环参数菜单（上电必停在菜单、串口 stop 直接停车回到菜单、选开始运行关屏延时约 1 s 后恢复；速度统一真实速度 m/s，float 计算不舍入，菜单 0.01 m/s 步进、两位小数显示、不设上限；转向 KP/KP2/KD/KD2 不设限 + 传感器数据只读页）与内部 Flash 追加日志保存、`ctrl` 控制层（四轮速度增量式 PID（m/s）、双PD 转向（Δv m/s 不舍入）、直道/直角弯元素状态机、电磁失效降速、基础速度三档物理加速度步进缓启动（1.0/2.05/5.14 m/s²）；左右归属表在 `ctrl.c`）已实现；屏幕为发车必需外设（上电显示启动页后进入阻塞参数菜单，菜单内屏幕发送/创建失败进 Error_Handler）；屏 INT 接 PB4（GPIO 输入上拉，驱动每包前等待 INT 高，超时返回失败）；`g_app_params` 默认速度/转向增益/转向差速限幅当前为 0，装车标定与实车整定待做；屏幕与按键只在非运行态使用（运行期关屏、不设仪表盘且不消费按键），速度环参数与转向限幅/死区不进菜单/Flash 只改 `app_params.c` 默认值，圆环/坡道识别、电磁幅值有效性判据、自动停车、接近开关驱动延后（2026-12-19 确认）；2026-12-24 构建 0 Error / 0 Warning（Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B ≈ 40.4 KB Flash）；核心板桌面驱动实测通过（USART1 收发、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；主板已开板（引脚固定），待整机实测。**2026-12-19 固件已同步方案：电机 MG310P20 7.4V 1:20.409 GMR 500 线 ×4、3S 供电、轮径 65 mm（车模+电机 511 g + 65 mm 轮 142 g = 653 g），速度域 m/s，Flash version=4（此前未保存过数据）**；**2026-12-23 新板修订方案 A 已定（见 `docs/二级项目整体方案规划.md` v0.40 3.3 节）：屏 SPI3→SPI1（引脚不变），SPI3 接 NRF24L01+ 遥控接收（PC10–PC12/PA15/PB0/PC0），I2C2 经电平转换接前置 JH-dT2510-I2C ToF（PB10/PB11/PA8/PC1，模块 VIN=5 V）；主板待重新打板、CubeMX/固件待同步** |
+| 速度基线 | MG310P20 7.4V 额定（500/400 rpm）按 3S 11.1–12.6V 外推：空载 750–851 rpm、额定 600–681 rpm；65 mm 轮空载 2.55–2.90 m/s、额定 2.04–2.32 m/s（100% 占空比；85% 限幅约 ×0.85，额定 1.73–1.97 m/s）；车重 653 g（未含电池/电路），20° 坡额定可支撑总重约 1.33 kg（余量约 0.68 kg） |
 
-**单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测与线圈（原理、线圈制作安装、系统验收）以 `docs/电磁检测方案.md` 为准；调理板（电路、BOM、电源、接口、逐级调试）以 `docs/调理板设计方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
+**当前状态**：
+
+- CubeMX 外设配置按方案 A 完成（屏 SPI1、NRF24 SPI3、ToF I2C2）；`code/` 16 个用户模块 + `code/vl53l3cx/`（ST VL53L3CX ULD）已挂入 Keil 并编译通过，`app_init` / `app_main` 已接入 `main.c`；TIM6 5 ms 节拍调度（`isr.c`），主循环时间片调度（按键 10 ms / 串口调试 100 Hz）。
+- 已实现：按键扫描、IPS200PRO 协议屏驱动与启动页、USART1 中断环形缓冲收发与 VOFA+ JustFloat 波形/`stop` 停车命令、IMU963RA 六轴驱动（陀螺零偏为 `imu963ra.c` 手动标定常量）、四路编码器计数与真实速度换算驱动（MG310P20 GMR 500 线，40818 计数/车轮转，65 mm 轮，输出 m/s；方向表 `encoder.c`）、电磁四通道采样与横偏解算、TB6612 四路电机驱动（方向表 `motor.c`）、主循环参数菜单（上电必停在菜单、串口 stop 直接停车回到菜单、选开始运行关屏延时约 1 s 后恢复；速度统一真实速度 m/s，float 计算不舍入，菜单 0.01 m/s 步进、两位小数显示、不设上限；转向 KP/KP2/KD/KD2 不设限 + 传感器数据只读页）与内部 Flash 追加日志保存、`ctrl` 控制层（四轮速度增量式 PID（m/s）、双PD 转向（Δv m/s 不舍入）、直道/直角弯元素状态机、电磁失效降速、基础速度三档物理加速度步进缓启动 1.0/2.05/5.14 m/s²；左右归属表 `ctrl.c`）。
+- `nrf24`（NRF24L01+ PRX 接收）与 `tof`（VL53L3CX）驱动已实现并编译进工程，尚未被 `app.c` 调用（未接入主循环/遥控模式）。
+- 屏幕为发车必需外设（上电显示启动页后进入阻塞参数菜单，菜单内屏幕发送/创建失败进 Error_Handler）；屏 INT 接 PB4（GPIO 输入上拉，驱动每包前等待 INT 高，超时返回失败）；参数菜单中 `g_app_params` 默认速度/转向增益/转向差速限幅当前为 0，装车标定与实车整定待做。
+- 范围约定：屏幕与按键只在非运行态使用（运行期关屏、不设仪表盘且不消费按键）；速度环参数与转向限幅/死区不进菜单/Flash，只改 `app_params.c` 默认值；圆环/坡道识别、电磁幅值有效性判据、自动停车、接近开关驱动延后。
+- 构建：2026-12-24 0 Error / 0 Warning，Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B（≈40.4 KB Flash / 128 KB，31.6%；`nrf24`/`tof`/`vl53l3cx` 未被引用，链接器未计入）。核心板桌面驱动实测通过（USART1 收发、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）。
+- 主板：新板（方案 A）待重新打板与整机实测；旧板 v0.37 已开板（屏在同一组 PB3/PB5 引脚，可用 SPI1 驱动；无 NRF24/ToF 接口）。
+
+**单一事实源**：硬件选型、电气预算、控制策略、实施计划以 `docs/二级项目整体方案规划.md` 为准；电磁检测与线圈（原理、线圈制作安装、系统验收）以 `docs/电磁检测方案.md` 为准；调理板（电路、BOM、电源、接口、逐级调试）以 `docs/调理板设计方案.md` 为准；主板画板规范以 `docs/主板设计方案.md` 为准；CubeMX 逐外设配置与实测方法以 `docs/软件配置方案.md` 为准；遥控器（硬件引脚、CubeMX 配置、无线参数匹配、首版功能与无线数据包格式）以 `docs/遥控器方案.md` 为准。本文件只放 AI 协作必需的速查信息，不重复细节。
 
 ## 二、目录结构
 
@@ -29,18 +38,24 @@ docs/                                      # 项目文档
 ├── 调理板设计方案.md                       # 调理板专项：电路/BOM/电源/接口/调试
 ├── 主板设计方案.md                         # 主板画板规范：引脚总表/电源树/模块接口/评审清单
 ├── 软件配置方案.md                         # CubeMX 逐外设配置参数、验证步骤与实测方法
-├── 任务书缺口清单.md                       # 任务书要求缺口与补齐方向
-├── docx/                                   # 三份硬件方案导出的 Word 版（由 md2docx.py 从 .md 生成）
-├── 任务书/                                 # 课程下发任务书与实施方案（只读参考）
-├── 原理图和尺寸图/                         # 核心板原理图/机械尺寸/实物图、遥控器原理图、底板尺寸图
+├── 遥控器方案.md                           # 遥控器硬件/CubeMX 配置、首版功能、摇杆映射与无线协议
+├── 任务书缺口清单.md                       # 24 级任务书要求缺口与补齐方向
+├── docx/                                   # md2docx.py（硬件方案 Word 生成脚本，按需运行输出到本目录）
+├── 任务书/                                 # 24 级任务书与实施方案（只读参考）
+├── 原理图和尺寸图/                         # 核心板原理图/机械尺寸/实物图、遥控器原理图、电磁运放模块原理图、底板尺寸图（外部资料，gitignore）
 └── 图片/                                   # 模块接口截图（TB6612 / IPS200PRO / IMU963RA / ToF / NRF24L01+）
 four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 ├── four-wheel-drive_electromagnetic_car.ioc   # CubeMX 配置（引脚/时钟/外设）
 ├── .clangd / compile_flags.txt   # VS Code clangd 配置（由 uvprojx 经 keil-clangd-setup 生成，勿删）
 ├── Core/Src|Inc/           # CubeMX 生成代码（保持生成状态）
-├── code/                   # 用户模块（headline.h 聚合；app/isr/imu963ra/ips200pro/motor/encoder/em_track/pid/ctrl/app_params/key/screen/uart/vofa）
+├── code/                   # 用户模块（headline.h 聚合；app/isr/imu963ra/ips200pro/motor/encoder/em_track/pid/ctrl/app_params/key/screen/uart/vofa/nrf24/tof；vl53l3cx/ 为 ST VL53L3CX ULD）
 ├── Drivers/                # HAL 库（勿改）
 └── MDK-ARM/                # Keil 工程 four-wheel-drive_electromagnetic_car.uvprojx
+remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立板）
+├── remote-controller.ioc   # CubeMX 配置（引脚/时钟/外设）
+├── Core/Src|Inc/           # CubeMX 生成代码（保持生成状态）
+├── Drivers/                # HAL 库与 CMSIS（勿改）
+└── MDK-ARM/                # Keil 工程 remote-controller.uvprojx
 龙哥开源/                   # 课程参考实现（G431 + HAL），已 gitignore，不入库
 ```
 
@@ -50,12 +65,12 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | -------- | --------------------------------------------------------------------------------- |
 | 配置     | STM32CubeMX 6.17 打开 `.ioc`，改动后 GENERATE CODE                                 |
 | IDE      | Keil MDK 5.33+，工程 `MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx`        |
-| 编辑器   | VS Code + clangd：使用工程根 `.clangd`、`compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 路径） |
+| 编辑器   | VS Code + clangd：使用工程根 `.clangd`、`compile_flags.txt`（由 `.uvprojx` 生成，含 `code` 与 `code/vl53l3cx` 路径） |
 | 输出     | `MDK-ARM/four-wheel-drive_electromagnetic_car/four-wheel-drive_electromagnetic_car.hex` |
 | 烧录     | DAP-Link（SWD），Keil 下载算法用 STM32H7xx_DFP 自带                                 |
 | 命令行构建 | `D:/keil5/UV4/UV4.exe -b "four-wheel-drive_electromagnetic_car/MDK-ARM/four-wheel-drive_electromagnetic_car.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build.log"`（在项目根目录执行；`-r` 全量重建）。**编译验证一律走这条命令，必须带 `-j0`**（后台执行、不弹窗）；`-o` 日志须用绝对路径；退出码 `0` 无错无警、`1` 仅警告、`2` 有错，详情读日志 |
-| 体积     | 2026-12-24 构建：Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B（Flash ≈40.4 KB / 128 KB = 31.6%；IROM1 限 112 KB，末尾 16 KB 为参数日志区） |
-| 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`，否则不参与编译 |
+| 体积     | 2026-12-24 构建：Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B（Flash ≈40.4 KB / 128 KB = 31.6%；IROM1 限 112 KB，末尾 16 KB 为参数日志区；nrf24/tof/vl53l3cx 已编译但未被引用，链接器裁剪） |
+| 新增文件 | 放 `code/`，`.c` 只 include `headline.h`；在 Keil 工程 `code` 组添加、IncludePath 末尾追加 `../code`（`vl53l3cx/` 另有 `../code/vl53l3cx`），否则不参与编译 |
 
 **CubeMX 重新生成后必查 Keil 工程选项**：MicroLIB、调试器（DAP-Link）、下载算法、优化等级会被重置为默认，需重新设置并 Ctrl+S 保存工程。
 
@@ -78,9 +93,10 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 | 调试串口 USART1（唯一，走核心板烧录口） | PA9(TX)/PA10(RX) |
 | STBY | PD11（两片 TB6612 并联） |
 | 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
-| IPS200PRO 屏（SPI1 只发送，30 MHz；新板修订，引脚不变） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)/PB4(INT，GPIO 输入上拉) |
-| NRF24L01+ 遥控接收（SPI3，7.5 MHz；新板修订） | PC10(SCK)/PC11(MISO)/PC12(MOSI)、PA15(CSN)、PB0(CE)、PC0(IRQ，可选) |
-| 前置 ToF JH-dT2510-I2C（I2C2；新板修订） | PB10(SCL)/PB11(SDA)、PC1(GPIO1/INT，可选)、PA8(XSHUT)；J8 6P 顺序 1=VIN(5V)/2=GND/3=SCL/4=SDA/5=GPIO1/6=XSHUT；模块 SCL/SDA 为 5V 域需主板 I2C 电平转换，XSHUT/GPIO1 为 3.3V 域且模块内 10k 上拉（主板不加下拉） |
+| IPS200PRO 屏（SPI1 只发送，30 MHz，引脚与原 SPI3 相同） | PB3(SCK)/PB5(MOSI)/PE10(CS)/PE12(RST)/PB4(INT，GPIO 输入上拉) |
+| NRF24L01+ 遥控接收（SPI3，7.5 MHz） | PC10(SCK)/PC11(MISO)/PC12(MOSI)、PA15(CSN)、PB0(CE)、PC0(IRQ，可选) |
+| 前置 ToF JH-dT2510-I2C（I2C2，400 kHz） | PB10(SCL)/PB11(SDA)、PC1(GPIO1/INT，可选)、PA8(XSHUT)；J8 6P 顺序 1=VIN(5V)/2=GND/3=SCL/4=SDA/5=GPIO1/6=XSHUT；模块 SCL/SDA 为 5V 域需主板 I2C 电平转换，XSHUT/GPIO1 为 3.3V 域且模块内 10k 上拉（主板不加下拉） |
+| W25Q64 /CS（不使用，保持高） | PB6（输出 High；若排针引出加 10k 上拉） |
 | 蜂鸣器 | 本版不配置（PE8 预留，未分配） |
 | 5 ms 时基（200 Hz） | TIM6（内部；速度环 5 ms，转向环 10 ms） |
 
@@ -89,26 +105,28 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 - 编码器 3.3V 供电，直连 MCU IO；内部上拉已启用（PA7 仅 3.3V 耐受，必须 3.3V 供电）
 - PA13/PA14 走核心板 SWD 烧录口，不可占用；PA9/PA10 被烧录口串口占用，主板不可他用
 - PB4 接 IPS200PRO 屏 INT（GPIO 输入上拉、轮询通讯就绪，不使能 EXTI；Serial Wire 调试下 PB4 可作 GPIO）；驱动 `ips200pro.c` 每包前等待 INT 高，超时返回 false（见 `docs/软件配置方案.md` 3.5 节）
-- **新板修订（方案 A，2026-12-23，待重新打板、CubeMX/固件同步）**：屏改用 SPI1（PB3/PB5/PB4/PE10/PE12 引脚不变）；SPI3 改接 NRF24L01+（PC10=SCK、PC11=MISO、PC12=MOSI、PA15=CSN、PB0=CE、PC0=IRQ，PC10–PC12 与核心板 TF 卡座共线不得插卡）；I2C2（PB10=SCL、PB11=SDA）经主板 I2C 电平转换接 J8 5V 侧 SCL/SDA，PA8=XSHUT、PC1=GPIO1/INT 接前置 JH-dT2510-I2C ToF（VL53L3CX/VI5300 兼容；J8 6P 顺序 VIN(5V)/GND/SCL/SDA/GPIO1/XSHUT 与模块 1:1 直连；模块内 XSHUT/GPIO1 10k 上拉至 3.3V，主板 XSHUT 不加下拉；位置环建议 10–20 cm），固定车前侧朝前（拓展 1 位置环演示、拓展 3 避障、遥控模式持续避障检测）；TF 卡座禁用、板载 W25Q64 不使用（PB6 若引出加 10k 上拉保证 /CS 高）。已开板 v0.37 主板与现有固件仍按旧分配（屏 SPI3），以 `docs/二级项目整体方案规划.md` v0.40 3.3 节为准
+- 方案 A 引脚约束（当前 CubeMX 与固件配置）：SPI3（PC10=SCK、PC11=MISO、PC12=MOSI）接 NRF24L01+，CSN=PA15、CE=PB0、IRQ=PC0，PC10–PC12 与核心板 TF 卡座共线不得插卡；I2C2（PB10=SCL、PB11=SDA）经主板 I2C 电平转换接 J8 5V 侧 SCL/SDA，PA8=XSHUT、PC1=GPIO1/INT 接前置 JH-dT2510-I2C ToF（VL53L3CX/VI5300 兼容；J8 6P 顺序 VIN(5V)/GND/SCL/SDA/GPIO1/XSHUT 与模块 1:1 直连；模块内 XSHUT/GPIO1 10k 上拉至 3.3V，主板 XSHUT 不加下拉；位置环建议 10–20 cm），固定车前侧朝前（拓展 1 位置环演示、拓展 3 避障、遥控模式持续避障检测）；TF 卡座禁用、板载 W25Q64 不使用。新板待重新打板；旧板 v0.37 已开板（屏仍用 PB3/PB5 同一组引脚，SPI1 驱动可用；无 NRF24/ToF 接口）
 - 所有模块物理位置与朝向装车后确定：FL/FR/BL/BR 为板级逻辑通道名，电磁通道↔线圈位置/极性、IMU 安装轴/符号、车轮正方向均装车后按实车标定（方向表在 `motor.c`/`encoder.c`，左右归属与陀螺轴下标在 `ctrl.c`，电磁通道分组在 `em_track.c`），代码不预设物理摆放
 
 ## 五、HAL 关键接口与工程约定
 
-- **当前方案（2026-12-19 已实现）**：电机为轮趣 MG310P20（7.4V 额定、建议 7–13V、1:20 实际 1:20.409、GMR 500 线 AB 相、空载 500 rpm、额定 400 rpm、额定扭矩 0.4 kgf·cm、额定 ≤0.5A、堵转 ≤2.0A、不可堵转、70g、PH2.0 6P、3 mm 轴/25 mm 支架）4 台，保持 3S 供电；轮径 65 mm（车模+电机 511 g + 65 mm 轮 142 g = 653 g；20° 坡额定可支撑总重约 1.33 kg，余量约 0.68 kg）。GMR 编码器 500 ppr：4×500×20.409 = 40818 计数/车轮转（标称 1:20 按 40000）；3S 空载 5 ms 增量约 2551–2895 计数（100% 占空比；85% 限幅约 2168–2461），16 位回绕周期约 113 ms，5 ms 读取安全；转换真实速度后 1 计数/5 ms ≈ 0.0010006 m/s（1 m/s ≈ 999.4 计数/5 ms）。GMR 模块供电/输出须 3.3V 兼容（PA7 仅 3.3V 耐受），PH2.0 6P 线序待核对
+- **电机与编码器方案**：电机为轮趣 MG310P20（7.4V 额定、建议 7–13V、1:20 实际 1:20.409、GMR 500 线 AB 相、空载 500 rpm、额定 400 rpm、额定扭矩 0.4 kgf·cm、额定 ≤0.5A、堵转 ≤2.0A、不可堵转、70g、PH2.0 6P、3 mm 轴/25 mm 支架）4 台，3S 供电；轮径 65 mm（车模+电机 511 g + 65 mm 轮 142 g = 653 g；20° 坡额定可支撑总重约 1.33 kg，余量约 0.68 kg）。GMR 编码器 500 ppr：4×500×20.409 = 40818 计数/车轮转（标称 1:20 按 40000）；3S 空载 5 ms 增量约 2551–2895 计数（100% 占空比；85% 限幅约 2168–2461），16 位回绕周期约 113 ms，5 ms 读取安全；转换真实速度后 1 计数/5 ms ≈ 0.0010006 m/s（1 m/s ≈ 999.4 计数/5 ms）。GMR 模块供电/输出须 3.3V 兼容（PA7 仅 3.3V 耐受），PH2.0 6P 线序待核对
 - 编码器：`HAL_TIM_Encoder_Start(&htim, TIM_CHANNEL_ALL)`；`__HAL_TIM_GET_COUNTER(&htim)` 读计数；`encoder_update()` 读取 5 ms 增量并换算真实速度，`encoder_get_delta()` 返回原始计数增量、`encoder_get_speed_mps()` 返回真实速度 m/s（计算不舍入，已按 `s_encoder_dir` 校正正负）
 - PWM：16 kHz（TIM1 ARR=14999、PSC=0）；`HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_x)`；`__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_x, ccr)`；启动 PWM 前调用 `__HAL_TIM_ENABLE_OCxPRELOAD(&htim1, TIM_CHANNEL_1..4)`（H7 HAL 无 CubeMX 开关）；`motor_set_pwm()` 接收带符号 CCR 整数比较值（int32_t），驱动内限幅 ±12750（85% 占空比）
-- 速度量纲：所有速度统一用真实速度 **m/s（float，计算不舍入）**；`cruise_speed_mps`/`turn_speed_mps` 为 float，菜单 0.01 m/s 步进、屏幕与显示两位小数、调参不设上限（速度下限 0）；转向差速 Δv、速度 PID 误差/死区、转向输出限幅均为 m/s；`CtrlDebug` 速度/差速字段与 VOFA 通道 0–3、6 为 m/s（float 原值传输）。PID 输出直接为 PWM 比较值 ±12750
+- 速度量纲：所有速度统一用真实速度 **m/s（float，计算不舍入）**；`cruise_speed_mps`/`turn_speed_mps` 为 float，菜单 0.01 m/s 步进、屏幕与显示两位小数、调参不设上限（速度下限 0）；转向差速 Δv、速度 PID 误差/死区、转向输出限幅均为 m/s；`CtrlDebug` 速度/差速字段与 VOFA 通道 0–3、6 为 m/s（float 原值传输）。PID 浮点输出取整为 int32_t PWM 比较值 ±12750 送 `motor_set_pwm()`
 - 装车标定位置：编码器计数方向在 `encoder.c` 的 `s_encoder_dir[4]`、电机驱动方向在 `motor.c` 的 `s_motor_dir[4]`（±1 手动改，驱动内部生效，控制层不处理）；控制层 `ctrl.c` 只保留 `s_wheel_side[4]` 左右归属（决定跟左/右目标）。
-- 速度环与保护（`ctrl.c`，5 ms `ctrl_speed_update()`，仅运行态 `g_app_running=true` 时由 TIM6 调用）：四轮独立增量式 PID（目标/反馈均为 m/s，增益/限幅/死区取自 `g_app_params` 初始化时加载；输出限幅 ±12750 兼抗饱和）；基础速度由元素决定（直道 `cruise_speed_mps`，其余元素 `turn_speed_mps`），每 5 ms 按物理加速度步进靠近目标：起步 `1.0 m/s²`（0.005 m/s/拍）、运行中加速 `2.05 m/s²`（0.01025 m/s/拍）、减速 `5.14 m/s²`（0.0257 m/s/拍）（`s_launching` 为真用起步档，两侧基础速度达到正目标后清除，之后加速用运行档；下降始终用减速档；到位钳住不超调）；左右目标 = 基础速度 −/+ 转向差速 Δv（m/s，不舍入）；不设堵转判断（2026-12-24 确认无堵转风险）；每次从菜单退出进入运行态前由 `app_stop_to_menu()` 调用 `ctrl_init()` 复位两环 PID、起步阶段与失效保护状态并按 `g_app_params` 最新值重设基础目标
+- 速度环与保护（`ctrl.c`，5 ms `ctrl_speed_update()`，仅运行态 `g_app_running=true` 时由 TIM6 调用）：四轮独立增量式 PID（目标/反馈均为 m/s，增益/限幅/死区取自 `g_app_params` 初始化时加载；输出限幅 ±12750 兼抗饱和）；基础速度由元素决定（直道 `cruise_speed_mps`，其余元素 `turn_speed_mps`），每 5 ms 按物理加速度步进靠近目标：起步 `1.0 m/s²`（0.005 m/s/拍）、运行中加速 `2.05 m/s²`（0.01025 m/s/拍）、减速 `5.14 m/s²`（0.0257 m/s/拍）（`s_launching` 为真用起步档，两侧基础速度达到正目标后清除，之后加速用运行档；下降始终用减速档；到位钳住不超调）；左右目标 = 基础速度 −/+ 转向差速 Δv（m/s，不舍入）；不设软件堵转判断（本工程评估无堵转风险，输出限幅兼作保护）；每次从菜单退出进入运行态前由 `app_stop_to_menu()` 调用 `ctrl_init()` 复位两环 PID、起步阶段与失效保护状态并按 `g_app_params` 最新值重设基础目标
 - 转向环与元素（`ctrl.c`，10 ms `ctrl_steer_update()`，仅运行态调用）：读 `em_track_get_error()`（先查 `em_track_is_valid()`）与 `imu963ra_read()` 的陀螺 z 轴 `gyro[2]`（未就绪/读失败按 0），双PD 4 增益与 `steer_err_limit/out_limit/dead` 由 `ctrl_init()` 从 `g_app_params` 载入（菜单退出重进时重载，运行期参数不变），输出差速 Δv（m/s，float 不舍入）；`em_track_is_valid()` 为假时清 Δv 并复位双PD，连续 10 拍（100 ms）后进入失效降速（基础目标 0），恢复有效后按当前元素速度步进回升；元素状态机首版仅直道 ↔ 直角弯（`|err| ≥ 0.70` / `≤ 0.45` 各连续 5 拍 = 50 ms，迟滞防阈值抖动），圆环/坡道识别与处理延后（后续版本，当前不自动进入），自动停车延后；正差速使左轮减速、右轮加速，符号由增益正负与线圈标定确定；基础目标仅由元素状态机与失效保护写入
 - 运行/菜单切换（`app.c`/`app.h`/`isr.c`/`screen.c`）：`g_app_running` 为运行态标志；`app_main` 首次进入调用 `app_stop_to_menu()`（置 `g_app_running=false`、`motor_stop_all()`、阻塞 `screen_menu()`，选“开始运行”返回后延时 1 s、`ctrl_init()`、`app_serial_reset()` 清空串口 RX 环与行解析残留再置 true）；串口 `stop` 同样在主循环中直接调用 `app_stop_to_menu()` 停车回菜单；屏幕为必需外设无无屏分支；`isr.c` 在非运行态保持 `encoder_update()`/`em_track_update()` 采样、每拍 `motor_stop_all()` 并跳过两环控制；控制层无停车锁存/查询/解除接口
 - ADC：初始化 `HAL_ADCEx_Calibration_Start(&hadc1, ADC_CALIB_OFFSET_LINEARITY, ADC_SINGLE_ENDED)`（16 位、4 Rank 扫描、64.5 cycles）后 `HAL_ADC_Start` 使能并保持 ADC 使能；TIM6 每 2 拍（10 ms，100 Hz，与转向环同拍）中断内 `em_track_update()` 连续 5 轮 `HAL_ADC_Start` 重启规则组转换 → 逐 Rank 有界自旋等 `ADC_FLAG_EOC` → `HAL_ADC_GetValue`，4 Rank 读完自旋等 `ADC_FLAG_EOS` 确认序列结束 → 逐通道去极值平均（去 1 最大/1 最小，剩余 3 次均值）；不调用 `HAL_ADC_PollForConversion`/`HAL_ADC_Stop`（`HAL_GetTick` 超时在优先级 0 的 TIM6 中断里不推进）；误差 `(A-B)/(A+B)` 单端非负、天然落在 [-1,1]，总幅值 0 返回 0；停在菜单/停车态（`g_app_running=false`）时 TIM6 保持 `encoder_update()`/`em_track_update()` 采样、跳过控制环并输出 PWM 0；任一轮失败清横偏并置无效（`em_track_is_valid()`）；`em_track_get_raw()` 返回滤波后预归一化值；有效性仅按采样链路是否完整判定，低幅值/饱和的幅值有效性判据延后；不用 DMA
 - 串口：USART1（115200 8N1）用中断 + 环形缓冲非阻塞收发（`code/uart.c`，`HAL_UART_Transmit_IT` / `HAL_UART_Receive_IT`，TX 512 B / RX 128 B，未用 DMA）；`vofa_send` 在发送空间不足时整帧丢弃；发送方向只允许 JustFloat 帧，不得混入文本回显/日志；PC 端命令只识别文本行 `stop`（停车并触发自动进入参数菜单），调参走非运行态屏幕菜单
 - 参数保存：`app_params.c` 用内部 Flash 末尾 16 KB 追加日志（运行期只编程不擦除，512 槽 × 32 B，每个槽 1 个 Flash word，version=4，magic/version/seq/CRC32 + 两速度（m/s float）/转向 KP/KP2/KD/KD2 共 6 个 float；两速度直接以 float 保存/恢复，转向 4 增益经 `s_saved_fields[4]` 指针引用；version≠4 的旧记录加载时跳过；速度环全部参数与转向 `err_limit/out_limit/dead` 不进菜单/Flash，只改 `app_params.c` 默认值）；Flash word 编程函数在 `.ramfunc`（AXI SRAM）执行，H7 单 bank 不能在 Flash 取指时编程；仅掉电保持——重新下载固件会擦除整个 128 KB Sector 0（含参数日志），参数会丢失
-- 屏幕与菜单：屏幕为发车必需外设，`app_init` 在时钟自检后先 `ips200pro_init()`、`screen_init()` 显示启动页（「IPS200PRO 自检」+ 绿色「驱动自检 OK」+ 中文显示行；初始化返回值当前未检查；菜单内任一屏幕发送/创建失败直接 `Error_Handler()`）。`app_main` 首次进入必调用 `app_stop_to_menu()`（置 `g_app_running=false`、`motor_stop_all()`、阻塞 `screen_menu()`；选“开始运行”返回后先 `HAL_Delay(APP_START_DELAY_MS=1000)` 约 1 s 反应时间，再 `ctrl_init()` 并置 `g_app_running=true` 恢复运行），串口 `stop` 同样直接停车回到菜单；页面/标签只创建一次并复用；进入菜单先快照按键位图，已按住的键须松开重按才触发（防按住右键进菜单误选）。菜单进入时点亮背光（100），退出时发送背光 0 关闭屏幕，运行期不再刷新屏幕；菜单期间 TIM6 已运行（编码器/电磁采样继续，控制环跳过并输出 PWM 0），主菜单含开始运行/速度参数/转向环参数/传感器数据/系统（系统页可保存参数/恢复默认，速度页以 0.01 m/s 步进、两位小数显示直道/弯道速度且不设上限，转向增益不设限；传感器数据页只读显示编码器 4 路原始计数增量与真实速度（m/s，两位小数）、电磁四通道与横偏/有效标志，左键返回，采样由 TIM6 提供、约 100 ms 刷新显示）；菜单内任一屏幕发送/创建失败直接 `Error_Handler()`（此时 PWM 已为 0）；键值映射按 `key.c` 的 0 上、1 下、2 左、3 右；屏幕与按键只在非运行态使用（启动自检页与参数菜单），运行期关屏、不设仪表盘且不使用按键；屏 INT 接 PB4 输入上拉，`ips200pro.c` 每包前等待 INT 高（超时返回失败），SPI3 只发送无 MISO
+- 屏幕与菜单：屏幕为发车必需外设，`app_init` 依次调用 `ips200pro_init()`、`screen_init()` 显示启动页（「IPS200PRO 自检」+ 绿色「驱动自检 OK」+ 中文显示行；初始化返回值当前未检查；菜单内任一屏幕发送/创建失败直接 `Error_Handler()`）。`app_main` 首次进入必调用 `app_stop_to_menu()`（置 `g_app_running=false`、`motor_stop_all()`、阻塞 `screen_menu()`；选“开始运行”返回后先 `HAL_Delay(APP_START_DELAY_MS=1000)` 约 1 s 反应时间，再 `ctrl_init()` 并置 `g_app_running=true` 恢复运行），串口 `stop` 同样直接停车回到菜单；页面/标签只创建一次并复用；进入菜单先快照按键位图，已按住的键须松开重按才触发（防按住右键进菜单误选）。菜单进入时点亮背光（100），退出时发送背光 0 关闭屏幕，运行期不再刷新屏幕；菜单期间 TIM6 已运行（编码器/电磁采样继续，控制环跳过并输出 PWM 0），主菜单含开始运行/速度参数/转向环参数/传感器数据/系统（系统页可保存参数/恢复默认，速度页以 0.01 m/s 步进、两位小数显示直道/弯道速度且不设上限，转向增益不设限；传感器数据页只读显示编码器 4 路原始计数增量与真实速度（m/s，两位小数）、电磁四通道与横偏/有效标志，左键返回，采样由 TIM6 提供、约 100 ms 刷新显示）；菜单内任一屏幕发送/创建失败直接 `Error_Handler()`（此时 PWM 已为 0）；键值映射按 `key.c` 的 0 上、1 下、2 左、3 右；屏幕与按键只在非运行态使用（启动自检页与参数菜单），运行期关屏、不设仪表盘且不使用按键；屏 INT 接 PB4 输入上拉，`ips200pro.c` 每包前等待 INT 高（超时返回失败），SPI1 半双工只发送（屏无 MISO）
 - 发车延时与软启动：`screen_menu()` 选开始运行后关屏返回，`app_stop_to_menu()` 中 `HAL_Delay(1000)`（期间 `g_app_running=false`，TIM6 每拍 `motor_stop_all()`、采样继续）再放行控制；`ctrl_init()` 置 `s_launching=true`，基础目标 m/s 从 0 按物理加速度步进上升：起步 1.0 m/s²（0.005 m/s/拍，到 1 m/s 约 1 s）、运行加速 2.05 m/s²（0.01025 m/s/拍）、减速 5.14 m/s²（0.0257 m/s/拍），基础速度达到当前目标后清除 `s_launching`；速度环 PID 状态在 `ctrl_init()` 清零，不会阶跃给 PWM
 - 主循环：`app_main` 用 `HAL_GetTick` 时间片调度（按键扫描 10 ms、串口命令解析与 VOFA 波形 100 Hz，不加阻塞延时；按键只在菜单内消费，运行期不使用按键）；首次进入与串口收到 `stop` 时直接调用 `app_stop_to_menu()` 阻塞进入 `screen_menu()`，选“开始运行”返回并重新初始化控制环后恢复运行；VOFA 波形只在发车后的运行态发送，菜单期间主循环阻塞、不发送；实时任务全在 TIM6 回调
 - IMU963RA 零偏：陀螺三轴零偏为 `imu963ra.c` 顶部的编译期常量 `IMU963RA_GYRO_BIAS_X/Y/Z_DPS`（已按静止采集均值填入：X=0.169706、Y=-0.310408、Z=-0.229547 dps），`imu963ra_read()` 输出角速度时扣除；初始化不做自动静止采样。初始化失败不阻塞启动，控制环按陀螺 0 处理；电磁检测不需要零偏常量（差和比以左右平衡为零点，ADC 内部偏移/线性度已在 `em_track_init` 校准）
+- NRF24L01+ 遥控接收驱动（`code/nrf24.[ch]`，SPI3 7.5 MHz、软件片选）：`nrf24_init()` 回读 RF_CH 确认模块在线并配置 Pipe0 接收（5 字节地址 `{0x43,0x41,0x52,0x30,0x31}` "CAR01"、32 B 静态负载、1 Mbps/0 dBm、2 字节 CRC、自动应答、PRX），失败返回 false 不阻塞启动；`nrf24_data_ready()`（读 STATUS.RX_DR）/`nrf24_read_payload()`/`nrf24_flush_rx()`/`nrf24_is_ready()`；IRQ=PC0 未使用（轮询 RX_DR）；底层 `HAL_SPI_TransmitReceive` 阻塞超时 10 ms、依赖 SysTick，只在主循环调用，不得在 TIM6 中断内调用；无线参数与 `docs/遥控器方案.md` 一致；尚未被 `app.c` 调用（车端遥控模式与 ACK payload 遥测待实现）
+- 前置 ToF 驱动（`code/tof.[ch]` + `code/vl53l3cx/` ST VL53L3CX ULD，I2C2 400 kHz）：`tof_init()` 经 PA8/XSHUT 复位（拉低 2 ms→拉高 2 ms）→ 读 ID（0xEAAA）→ ULD 初始化 → `VL53L3CX_PROFILE_MEDIUM` + 30 ms 周期 → 异步连续测距，失败返回 false 不阻塞启动；`tof_read(TofResult*)` 非阻塞读取一帧新数据，输出最近有效目标距离（mm，RangeStatus=0）、目标数（≤4）与 valid；`tof_is_ready()`；内部使用 `HAL_Delay`/`HAL_GetTick` 与 HAL I2C 阻塞收发（超时 100 ms），只在主循环调用，不得在 TIM6 中断内调用；尚未被 `app.c` 调用
 - 时基：HAL 用 SysTick；控制周期用 TIM6 中断
 - 中断回调统一在用户模块实现（`HAL_TIM_PeriodElapsedCallback` 等），`stm32h7xx_it.c` 保持生成状态
 
@@ -117,15 +135,15 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 1. **DMA 不能访问 DTCM**（0x20000000 区域）：ADC/串口 DMA 缓冲必须放 AXI SRAM（0x24000000）或 D2 域 SRAM，不能用栈上数组。
 2. **D-Cache 一致性**：D-Cache 已启用，DMA 读写缓冲需做 cache 维护（`SCB_CleanInvalidateDCache_by_Addr`）或用 MPU 配 non-cacheable 区域。
 3. **ADC 时钟与采样档位**：16 位模式内核时钟 ≤50 MHz（当前 PLL2P 40 MHz）；H7 采样档位只有 1.5/2.5/8.5/16.5/32.5/64.5/387.5/810.5，**无 47.5 档位**，当前四路均 64.5 cycles。
-4. **SPI123 内核时钟 ≤200 MHz（VOS0）**：不能把 PLL1Q（480 MHz）作 SPI123 时钟源（CubeMX 时钟树红色）；当前 PLL3P 60 MHz（PLL3 M=5/N=48/P=4），SPI2 /8=7.5 MHz、SPI3 /2=30 MHz。
+4. **SPI123 内核时钟 ≤200 MHz（VOS0）**：不能把 PLL1Q（480 MHz）作 SPI123 时钟源（CubeMX 时钟树红色）；当前 PLL3P 60 MHz（PLL3 M=5/N=48/P=4）：SPI1 /2=30 MHz（屏）、SPI2 /8=7.5 MHz（IMU）、SPI3 /8=7.5 MHz（NRF24）。
 5. **CubeMX 时钟自动求解会改坏时钟**：弹窗 "automatic clock issues solver" / "Resolve Clock Issues" 会重算全部 PLL 的 M/N/P 参数，可能破坏当前 480 MHz 配置；出现红色一律手动修正并选 No。
 6. **TIM1/TIM8 的 PWM 输出受 MOE 门控**：HAL 的 `HAL_TIM_PWM_Start` 会自动置位；若改互补/刹车配置需显式核对。
 7. **TIM1 CCR 预装载**：H7 HAL 的 `TIM_OC_InitTypeDef` 无 OCPreload 字段、CubeMX 无该选项，代码用 `__HAL_TIM_ENABLE_OCxPRELOAD`。
 8. **CubeMX 重新生成会重置 Keil 工程选项**（MicroLIB、调试器、优化等级），每次生成后检查；自定义 scatter `four-wheel-drive_electromagnetic_car.sct`（IROM 0x1C000、`.ramfunc` 放 AXI SRAM）也需核对未被改回。
-9. **128 KB Flash 预算**：当前工程 Code=41380 B / RO=1116 B（≈40.4 KB，31.6%）；IROM1/自定义 scatter 限 `0x08000000` 起 `0x1C000`（112 KB），末尾 16 KB（`0x0801C000–0x0801FFFF`）留作参数追加日志（512 槽 × 32 B，运行期不链接不擦除；重新下载固件会擦除整扇区）；`.ramfunc` 放 AXI SRAM；-Os、MicroLIB、避免浮点 printf；大块数据放外部 QSPI。
-10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线、不使用三目运算符（用 if/else 替代）（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
+9. **128 KB Flash 预算**：当前工程 Code=41380 B / RO=1116 B（≈40.4 KB，31.6%；nrf24/tof/vl53l3cx 已编译未被引用，链接器裁剪）；IROM1/自定义 scatter 限 `0x08000000` 起 `0x1C000`（112 KB），末尾 16 KB（`0x0801C000–0x0801FFFF`）留作参数追加日志（512 槽 × 32 B，运行期不链接不擦除；重新下载固件会擦除整扇区）；`.ramfunc` 放 AXI SRAM；-Os、MicroLIB、避免浮点 printf；大块数据放外部 QSPI。
+10. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线、项目代码（含工具脚本；CubeMX/HAL 生成代码除外）不使用三目运算符（C 用 if/else，Python 用 if/else 语句替代）（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
 11. **git**：本地仓库，无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
-12. **TIM6 中断内不能依赖 HAL 的 SysTick 超时**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 中断内不会推进；不得在 TIM6 中断调用依赖 `HAL_GetTick` 超时的 HAL 阻塞接口。ADC 已改有界自旋等 EOC/EOS；`imu963ra.c` 的 SPI2 读写也已改为固定自旋上限的有界轮询（`IMU963RA_SPI_SPIN_LIMIT`，正常 13 字节 @7.5 MHz 约 15 µs，异常到上限返回 false），不再调用 HAL SPI 阻塞接口，可在 TIM6 控制中断中调用。
+12. **TIM6 中断内不能依赖 HAL 的 SysTick 超时**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 中断内不会推进；不得在 TIM6 中断调用依赖 `HAL_GetTick` 超时的 HAL 阻塞接口。ADC 已改有界自旋等 EOC/EOS；`imu963ra.c` 的 SPI2 读写也已改为固定自旋上限的有界轮询（`IMU963RA_SPI_SPIN_LIMIT`，正常 13 字节 @7.5 MHz 约 15 µs，异常到上限返回 false），不再调用 HAL SPI 阻塞接口，可在 TIM6 控制中断中调用；`nrf24.c`、`tof.c` 使用 HAL 阻塞接口，仅主循环调用。
 
 ## 七、待确认项
 
@@ -133,10 +151,31 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 2. 编码器/接口核对：GMR 500 线模块供电/输出须 3.3V 兼容（PA7 仅 3.3V 耐受），PH2.0 6P 线序实测核对；手动转一圈核对每车轮 40818 计数与方向；MG310 用 25 mm 支架与 3 mm D 型轮毂（原 MG513 为 37 mm 级支架/粗轴）；65 mm 轮已定（比 85 mm 底盘低约 10 mm），复核离地间隙与线圈高度
 3. 电池：3S 锂电已定（11.1V 标称/12.6V 满电，≥2000 mAh、持续 ≥3A、C≥25C；MG310 建议 7–13V，满电接近上限需监控温升）
 4. 电磁线圈来源（自绕 / 成品电感）
-5. 屏 INT 接 PB4 的握手验证：CubeMX 配 PB4=GPIO_Input + Pull-up、不使能 EXTI（SYS Debug=Serial Wire）；驱动每包前等 INT 高（300 ms 超时）；核心板桌面已验证显示/参数菜单正常（2026-12-20），正式主板需将屏 INT 接入 PB4（飞线或改版）并整机复核
+5. 屏 INT 接 PB4 的握手验证：CubeMX 配 PB4=GPIO_Input + Pull-up、不使能 EXTI（SYS Debug=Serial Wire）；驱动每包前等 INT 高（300 ms 超时）；核心板桌面已验证显示/参数菜单正常，新板按 PB4 走线；旧板 v0.37 若未走线需飞线或改版并整机复核
 6. 装车后标定项（所有模块物理位置/朝向：电机与编码器↔车轮位置及正方向、线圈通道↔位置及极性、IMU 安装轴与角速度符号）
+7. 新板（方案 A）打板与 NRF24/ToF 实测：新板重新打板后按 `docs/软件配置方案.md` 第 6 节实测 NRF24 收发与 ToF 距离；车端遥控模式、ACK payload 遥测与遥控器 `code/` 驱动待实现（见 `docs/遥控器方案.md`）
 
-已确认范围（2026-12-19）：屏幕与按键只在非运行态使用（不做运行期仪表盘与运行期按键）；速度环参数不使用菜单调参（只改 `app_params.c` 默认值）；圆环/坡道元素识别与处理、电磁幅值有效性判据、自动停车、接近开关驱动延后。
+已确认范围：屏幕与按键只在非运行态使用（不做运行期仪表盘与运行期按键）；速度环参数不使用菜单调参（只改 `app_params.c` 默认值）；圆环/坡道元素识别与处理、电磁幅值有效性判据、自动停车、接近开关驱动延后。
+
+## 八、遥控器工程（remote-controller/）
+
+配套遥控器（与车端 NRF24 接收配套，原理图 `docs/原理图和尺寸图/遥控器原理图.pdf`）：STM32F103C8T6（64 KB Flash / 20 KB RAM）+ NRF24L01P-R 裸片 + AT2401C PA/LNA + 0.96 寸 SSD1306 I2C OLED + 双摇杆 + 12 键。完整方案见 `docs/遥控器方案.md`，此处为速查。
+
+| 功能 | 引脚与配置 |
+| --- | --- |
+| 摇杆 ADC（LH/LV/RH/RV） | PA0–PA3 = ADC1_IN0–IN3；12 位，Scan + Continuous + 软件触发，4 Rank CH0–CH3，55.5 cycles；DMA1_Channel1 P2M 半字 Memory 递增 Circular；ADC 时钟 12 MHz（/6） |
+| 按键 K1–K12（低有效接 GND） | K1=PA6、K2=PA7、K3=PB0、K4=PB1、K5=PB2、K6=PB10、K7=PA11、K8=PA12、K9=PB5、K10=PB6、K11=PA4（左摇杆按下）、K12=PA5（右摇杆按下）；全部 GPIO_Input + 内部 Pull-up（板载无外部上拉） |
+| nRF24 CE / CSN / IRQ | CE=PB11（GPIO 输出推挽，初始 Low）、CSN=PB12（GPIO 输出推挽，初始 High）、IRQ=PA8（GPIO 输入上拉，不使能 EXTI） |
+| nRF24 SPI | SPI2：PB13=SCK、PB14=MISO、PB15=MOSI；Full-Duplex Master，8 bit，Mode 0（CPOL Low / CPHA 1Edge），NSS 软件（PB12 GPIO），Prescaler /4 = 9 MHz（APB1 36 MHz，≤10 MHz），MSB；无 DMA/中断 |
+| OLED（SSD1306） | I2C1 重映射 PB8=SCL / PB9=SDA（`__HAL_AFIO_REMAP_I2C1_ENABLE()`，AF 开漏，板载 4.7 kΩ 上拉）；Fast Mode 400 kHz；7 位地址 0x3C（HAL 地址字节 0x78）；RES# 为硬件 RC 复位，无 MCU 控制脚 |
+| 时钟 / 系统 | HSE 8 MHz ×9 = 72 MHz；AHB 72、APB1 36、APB2 72；Flash latency 2；LSE/USB 不启用；SYS Serial Wire（PA13/PA14）+ SysTick 1 ms；NVIC Priority Group 4，不使能任何外设中断（含 DMA1_Channel1） |
+| 未接/未用 | PA9/PA10（无 UART，调试走 SWD/OLED）、PA15、PB3、PB4、PB7、PC13–PC15 未配置；无蜂鸣器；LED1/LED2 为 TP4057 充电指示 |
+
+- **PA/LNA 控制**：AT2401C 的 RXEN 由 CE 经 R13 1 kΩ / R12 10 kΩ 分压驱动，TXEN 经 R10 1 kΩ 接 nRF24 VDD_PA/L2 节点，MCU 只控 CE（PB11）。
+- **首版功能与协议**（详见 `docs/遥控器方案.md`）：左摇杆 Y 油门（前进/后退）、左摇杆 X 差速、右摇杆 X 原地自转；各轴归一化 ±1、死区 ±0.05，`r_L = clamp(yt+xt+xr)`、`r_R = clamp(yt−xt−xr)`，目标 = 比例 × 速度上限（默认 0.50 m/s，按键 50 mm/s 步进，范围 0–1800 mm/s）；K1/K2 速度上限 ±，K12（右摇杆按下）急停锁存/解除；OLED 显示上限、目标、遥测实际速度与 ToF 距离；上行控制帧 50 Hz、下行遥测走 nRF24 ACK payload（32 字节静态负载，magic 0x52/version 0x01/type 0x01 控制、0x02 遥测，CRC-16/CCITT-FALSE，小端，速度单位 mm/s）。
+- **无线参数匹配车端 `four-wheel-drive_electromagnetic_car/code/nrf24.h`**：`RF_CH=76`（2476 MHz）、1 Mbps / 0 dBm（`RF_SETUP=0x06`）、5 字节地址 `{0x43,0x41,0x52,0x30,0x31}`（"CAR01"，发射端 `TX_ADDR` 与 `RX_ADDR_P0` 都写）、32 字节静态负载（`RX_PW_P0=32`、`DYNPD=0`）、Pipe0 自动应答（`EN_AA=0x01`）、2 字节 CRC；上下行 32 字节帧格式见 `docs/遥控器方案.md` 第 9 节。
+- **构建**：`D:/keil5/UV4/UV4.exe -b "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/remote-controller/MDK-ARM/remote-controller.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build_remote.log"`（在项目根目录执行，`-r` 全量重建）；2026-12-24 全量构建 0 Error / 0 Warning（Code=8660 B、RO=312 B、RW=12 B、ZI=1932 B，ROM ≈8.8 KB / 64 KB，RAM ≈1.9 KB / 20 KB）；Keil 为 AC6 V6.24、CMSIS_AGDI（DAP-Link）、`STM32F10x_128.FLM`，输出 `remote-controller/MDK-ARM/remote-controller/remote-controller.hex`。
+- **状态**：仅 CubeMX 生成骨架（`Core/`），`code/` 驱动未建；首版功能与上下行协议已定稿（`docs/遥控器方案.md`）；`main()` 尚未调用 `HAL_ADCEx_Calibration_Start(&hadc1)` 与 `HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, 4)`；PB11/PB12 输出速度当前 Low（可改 High）；车端遥控模式与 ACK payload 遥测待实现。
 
 ## 参考
 

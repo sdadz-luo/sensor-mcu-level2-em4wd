@@ -55,7 +55,10 @@ PPR_ORDER = [
 
 def add_shading(style_or_el, fill):
     """给段落样式或 tcPr 加底纹。"""
-    ppr = style_or_el.get_or_add_pPr() if hasattr(style_or_el, "get_or_add_pPr") else style_or_el
+    if hasattr(style_or_el, "get_or_add_pPr"):
+        ppr = style_or_el.get_or_add_pPr()
+    else:
+        ppr = style_or_el
     shd = ppr.find(qn("w:shd"))
     if shd is None:
         shd = OxmlElement("w:shd")
@@ -77,9 +80,13 @@ def style_document(doc):
         st = styles[name]
         set_fonts(st, "Times New Roman", "宋体", 10.5)
         pf = st.paragraph_format
-        pf.line_spacing = 1.2 if name != "Compact" else 1.15
+        if name != "Compact":
+            pf.line_spacing = 1.2
+            pf.space_after = Pt(3)
+        else:
+            pf.line_spacing = 1.15
+            pf.space_after = Pt(1)
         pf.space_before = Pt(0)
-        pf.space_after = Pt(3) if name != "Compact" else Pt(1)
 
     h1 = styles["Heading 1"]
     set_fonts(h1, "SimHei", "黑体", 20, bold=True, color=HEADING_COLOR)
@@ -160,7 +167,14 @@ def setup_page(doc):
 
 
 def disp_width(text):
-    return sum(2 if ord(ch) > 127 else 1 for ch in text)
+    width = 0
+
+    for ch in text:
+        if ord(ch) > 127:
+            width += 2
+        else:
+            width += 1
+    return width
 
 
 TBL_PR_ORDER = [
@@ -225,8 +239,12 @@ def format_table(table):
     mins_cm = []
     for c in range(n_cols):
         lens = [disp_width(table.cell(r, c).text.strip()) for r in range(n_rows)]
-        max_len = max(lens) if lens else 1
-        avg_len = sum(lens) / len(lens) if lens else 1
+        if lens:
+            max_len = max(lens)
+            avg_len = sum(lens) / len(lens)
+        else:
+            max_len = 1
+            avg_len = 1
         w = max(5.0, min(55.0, 0.6 * max_len + 0.4 * avg_len))
         weights.append(w)
         mins_cm.append(min(3.2, max(1.75, 0.18 * min(max_len, 16) + 0.35)))
@@ -329,7 +347,10 @@ def apply_paragraph_keeps(doc):
     """标题、代码块与列表/表格引导语的跨页控制（避免标题孤行与代码块被拆页）。"""
     paras = doc.paragraphs
     for p in paras:
-        style_name = p.style.name if p.style is not None else ""
+        if p.style is not None:
+            style_name = p.style.name
+        else:
+            style_name = ""
         if style_name in ("Heading 1", "Heading 2", "Heading 3"):
             p.paragraph_format.keep_with_next = True
         if style_name == "Source Code":

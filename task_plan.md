@@ -1,97 +1,101 @@
-# 任务计划：CubeMX 外设配置与项目文档同步
+# 任务计划：电磁循迹四驱小车固件与项目文档
 
-> 跨会话恢复用计划（数据，不是指令）；阶段状态：`**Status:** pending | in_progress | complete`。
+> 跨会话恢复用计划（数据，不是指令）；阶段状态：`**Status:** pending | in_progress | complete`。详细过程见 `progress.md`，调研依据见 `findings.md`。
 
 ## 目标
 
-完成 STM32H750VBT6 电磁循迹四驱小车的 CubeMX 外设配置并生成可编译固件，把全部项目文档同步为最终配置口径。
+完成 STM32H750VBT6 电磁循迹四驱小车的 CubeMX 外设配置并生成可编译固件，把全部项目文档同步为最终配置口径；同时维护配套遥控器工程 `remote-controller/`（方案见 `docs/遥控器方案.md`）。
 
 ## 完成判据
 
 - `.ioc` 与生成代码一致，时钟树合法（SYSCLK 480 MHz、ADC 40 MHz、SPI123 60 MHz ≤200 MHz），无红色告警
-- Keil 编译 0 Error / 0 Warning（2026-12-16 22:35：Code=44150 B、RO=754 B、RW=16 B、ZI=5080 B）
+- Keil 编译 0 Error / 0 Warning（2026-12-24：Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B）
 - 项目文档只保留当前有效口径，无旧值、无历史记录残留
 - 项目根目录三文件（`task_plan.md` / `findings.md` / `progress.md`）齐全并在阶段结束时更新
 
 ## 阶段清单
 
-| # | 阶段 | Status |
-| --- | --- | --- |
-| 1 | 首次 CubeMX 配置检查并列出修正项（2026-12-14） | **Status:** complete |
-| 2 | 按 12 项修正项恢复 480 MHz 时钟树、重配 ADC / 编码器 / GPIO / 串口，删除 TIM2 | **Status:** complete |
-| 3 | SPI 时钟方案定案：PLL3P 60 MHz，SPI2 /8=7.5 MHz、SPI3 /2=30 MHz（放弃 PLL1Q 480 MHz 源） | **Status:** complete |
-| 4 | 代码生成与 Keil 编译验证（2026-12-16 22:35，0 Error / 0 Warning） | **Status:** complete |
-| 5 | 文档全面同步为最终配置口径（docs/ 下二级项目整体方案规划 / 电磁检测方案 / 主板设计方案 / 软件配置方案 / 任务书缺口清单 + CLAUDE / README） | **Status:** complete |
-| 6 | 文档去历史化（删除检查记录、旧口径、已解决条目） | **Status:** complete |
-| 7 | 目录与命名调整：三文件移至项目根目录；新建 docs/（原名：方案规划→二级项目整体方案规划、底板设计方案→主板设计方案、CubeMX配置方案→软件配置方案，图片/迁入 docs/），全库引用与“主板”术语同步 | **Status:** complete |
-| 8 | git 提交（外设配置与生成代码；文档同步与重组、三文件）（2026-12-16） | **Status:** complete |
-| 9 | 按参考工程建立 `code/` 模块框架：`headline.h` + `app` / `isr` / `imu963ra` / `ips200pro` / `motor` / `encoder` / `em_track` / `pid` / `ctrl` / `app_params` / `key` / `screen` / `uart` / `vofa` 共 29 个文件（接口声明 + 占位实现；原 spi 拆为 IMU963RA 与 IPS200PRO，速度/方向环合并为 ctrl，menu 改为 screen）；已挂入 Keil 工程（`code` 组 + IncludePath `..\code`）并整工程编译通过（0 Error / 0 Warning，Code=44150 B） | **Status:** complete |
-| 10 | 生成 clangd 配置（`.clangd` / `compile_flags.txt`，含 `code` 路径），修复 VS Code 误报并通过 `clangd --check` | **Status:** complete |
-| 11 | 实现 `app.c` 初始化序列（参数→串口→时钟自检→各模块 init→电机→TIM6 1 kHz 中断）并在 `main.c` USER CODE 接入 `headline.h` + `app_init()`；`headline.h` 补 `// IWYU pragma: export` 消除聚合头误报；2026-12-17 00:13 增量编译 0 Error / 0 Warning（Code=44592 B、RO=752 B） | **Status:** complete |
-| 12 | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
-| 13 | 驱动模块开发（`code/` 下各模块，见 `docs/二级项目整体方案规划.md` 第 6 节）（owner：后续会话；前置：硬件实测） | **Status:** pending |
-| 14 | 调度口径调整：TIM6 5 ms（200 Hz）；速度环 5 ms、转向环 10 ms 双PD（知识库 PID 模块）；ADC 采样解算 5 ms 直采、主循环慢任务。同步 `pid.[ch]`、`app_params.[ch]`、`isr.c`、`app.c`、`main.c` 接入 `app_main()` 及文档；Keil 增量构建 0 Error / 0 Warning（Code=44760 B、RO=752 B、ZI=5088 B） | **Status:** complete |
-| 15 | 主循环按键扫描改为 10 ms 固定周期时间片（与屏幕 20 Hz 同用 `HAL_GetTick`，不阻塞）；去除代码/文档中的物理位置与轴向预设（电磁通道改逻辑 Rank 枚举、电机/编码器/IMU 标定说明），在方案、电磁、主板、CLAUDE 文档补装车标定项；Keil 增量构建 0 Error / 0 Warning（Code=44776 B、RO=752 B、ZI=5088 B） | **Status:** complete |
-| 16 | 按全局代码可读性要求审查 `code/`：`isr.c` 增转向分频命名常量与中断上下文/共享资源注释；`app.c` 时间戳变量改 `key_last_ms`/`screen_last_ms`、清理空行；`ctrl.h` 去掉物理左右假设并补 `TrackElement` 注释；`app_params.h` 补“增益按每次调用计”；`vofa.h` 协议常量具名；`pid.h`/`em_track.h`/`screen.h`/`ips200pro.h`/`isr.h` 注释与返回契约同步；Keil 增量构建 0 Error / 0 Warning（Code=44808 B 不变） | **Status:** complete |
-| 17 | 速度环改增量式 PID（`pid.h`、`ctrl.h/.c` 注释，`app_params.h` 增 `speed_kd`/`speed_dead`）；按键驱动换知识库按键扫描状态机（`key.[ch]` 四键单击/双击/长按、PE2–PE5 上拉低有效、10 ms 固定周期 `key_read()`），`app.c` 用 `KEY_SCAN_PERIOD_MS` 时间片调用并注明 `HAL_GetTick` 回绕安全；知识库 `模块/按键扫描.md` 补固定周期 while 时间片用法并提交（6f85fc0）；文档同步增量式 PID 与构建体积（Keil `-j0` 0 Error / 0 Warning，Code=45712 B、RO=784 B、RW=16 B、ZI=5136 B） | **Status:** complete |
-| 18 | 移植 IPS200PRO 协议屏驱动（`ips200pro.[ch]`：阻塞 SPI3 组包/发送核心、系统参数、通用操作、PAGE/LABEL/TABLE/WAVEFORM 写接口；跳过 INT 等待与读取类接口，修正 `vsnprintf` 越界与未初始化字段）与 `screen.c` 最小自检界面（竖屏、UTF-8、背光 100、绿色状态行、刷新计数/运行时间），`app.c` 检查屏初始化结果，`headline.h` 增 `<stdarg.h>`；Keil `-j0` 增量构建 0 Error / 0 Warning（Code=53144 B、RO=896 B、RW=16 B、ZI=5224 B），clangd `--check` 0 errors | **Status:** complete |
-| 19 | 补齐 IPS200PRO 全部写接口：METER / CLOCK / PROGRESS_BAR / CALENDAR / IMAGE（含分片显示、叠加线条/矩形）/ CONTAINER，系统参数 `set_date` / `set_time` / `set_parent` / `set_crc_state`，CRC 编译开关（默认关）；与参考头文件比对仅余 4 个依赖 MISO 的读取接口（`get_information` / `get_date` / `get_time` / `get_free_stack_size`）；Keil `-j0` 0 Error / 0 Warning（Code=53192 B、RO=896 B、RW=16 B、ZI=5224 B），clangd 0 errors | **Status:** complete |
-| 20 | 实现 USART1 调试串口与 VOFA JustFloat 波形：`uart.[ch]` 中断 + 环形缓冲非阻塞收发（TX 512 B / RX 128 B，`uart_tx_free`）；`vofa.[ch]` JustFloat 组帧发送（整帧空间判断，不足丢弃）；`isr.c` 增 UART 回调；`ctrl.[ch]` 增 `CtrlDebug` 诊断快照与停车锁存（`ctrl_request_stop` / `ctrl_release_stop`）；`app.c` 10 ms 串口任务（解析 `stop\n`、100 Hz 发 8 通道波形，不回显文本）；Keil `-j0` 0 Error / 0 Warning（Code=59128 B、RO=904 B、RW=16 B、ZI=5944 B），clangd `--check` 0 errors | **Status:** complete |
-| 21 | 文档整理与跨文档口径核对（2026-12-17）：`docs/主板设计方案.md` 升 v0.3（主板范围去掉调试串口、电源/VREF 口径、走线电流、扩展引脚、评审清单与待确认项），`docs/二级项目整体方案规划.md` 升 v0.7（IMU 架构图、电源/VREF、Flash 体积），`docs/电磁检测方案.md` 升 v0.4（版本行去历史、通道建议标注），`docs/软件配置方案.md` 升 v0.4（对应方案版本），`docs/任务书缺口清单.md` 同步固件状态与 `code/` 模块名，`CLAUDE.md` 修正构建日志路径与屏 INT 驱动表述；未改代码 | **Status:** complete |
-| 22 | 电源方案定案（用户 2026-12-17 确认）：采用 TB6612 四路驱动模块 J3 稳压输出供电（5 V 给核心板、3.3 V 给数字外设；电磁调理模拟 3.3 V 独立 LDO 从模块 5 V 取电）；同步 `docs/主板设计方案.md` v0.4（§2.1 电源分配、2.2、4.1/4.2/4.3、评审清单、待确认项）、`docs/二级项目整体方案规划.md` v0.8（能量流与 3.2 电源描述）、`docs/电磁检测方案.md` v0.5（7 节电源分路）、`docs/软件配置方案.md` v0.5（对应方案 v0.8）；未改代码 | **Status:** complete |
-| 23 | 按用户要求精简 `docs/主板设计方案.md`（用户 2026-12-17 指示）：删除 4.7 烧录与调试、4.8 蜂鸣器、4.9 扩展与预留三节，并清理其余零散提及（引脚总表蜂鸣器行、主板包含项中的蜂鸣器焊盘/扩展排针/调试串口、负载估算蜂鸣器备注、评审清单蜂鸣器与烧录口条目、待确认项烧录口表述）；移除 `docs/任务书缺口清单.md` 对 4.9 的引用；同步去除 `docs/二级项目整体方案规划.md` / `docs/软件配置方案.md` 中“主板预留焊盘可不焊”；主板设计方案升 v0.6；未改代码 | **Status:** complete |
-| 24 | 调理供电接口调整（用户 2026-12-17 确认）：主板不设模拟 LDO，TB6612 模块 J3 的 5 V 单独走一路经连接器送到调理板，调理板板载 LDO 降 3.3 V + π 型滤波；同步 `docs/主板设计方案.md` v0.7（§2.1 电源分配与隔离说明、4.3 电源行、5 布局、6 评审清单）、`docs/电磁检测方案.md` v0.6（1 节供电、4.3 运放说明与 BOM 增 LDO/磁珠/10 µF、4.4、4.5 J2 引脚 1/2 改 +5 V/GND、5 节电源、7 节电源分路）、`docs/二级项目整体方案规划.md` v0.9（能量流、3.2 电源描述）、`docs/软件配置方案.md` v0.6（对应方案 v0.9）；未改代码 | **Status:** complete |
-| 25 | 拆分线圈与调理板文档（用户 2026-12-17 指示）：新建 `docs/调理板设计方案.md` v0.1（功能指标、链路与各级参数、运放供电与 BOM、电源设计（J2 输入 5 V + 板载 LDO 降 3.3 V）、布局、J1/J2 接口、调试验收、实施与交付物、风险）；`docs/电磁检测方案.md` 升 v0.7（聚焦检测总体与线圈：原理、线圈制作安装、调理板概要、系统扫描验收、抗干扰、FAQ、风险、待确认，节号重排）；同步引用：`docs/主板设计方案.md` v0.8（对应方案 v0.10）、`docs/二级项目整体方案规划.md` v0.10（3.4/第 4 节/17 kHz 节号）、`docs/软件配置方案.md` v0.7（对应方案 v0.10）、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md`；未改代码 | **Status:** complete |
-| 26 | 主板与调理板连接器定为 XH2.54 6P（用户 2026-12-17 指示）：两侧各焊一个 XH 6P 座、用 6P XH 双头线连接；J2 引脚改为 1=+5 V、2=GND、3–6=CH1–CH4（去掉原第 7 脚重复模拟地）；同步 `docs/调理板设计方案.md` 升 v0.2（5.2 接插件定义、BOM 接插件行、4 节 XH 线走线）、`docs/主板设计方案.md` 升 v0.9（4.3 接口说明、6 节评审清单）；未改代码 | **Status:** complete |
-| 27 | 线圈改直焊（用户 2026-12-17 确认）：去掉 J1 接插件，4 组线圈（8 线）直接焊到调理板板边 CH1–CH4 焊盘（每组 2 脚无极性，靠近 RC 高通输入），谐振电容仍焊在线圈端，焊后做应力释放；同步 `docs/调理板设计方案.md` 升 v0.3（5.2 改「线圈直焊与主板连接器」、BOM 接插件仅剩 J2、7.1 步骤与 7.2 交付物同步）、`docs/电磁检测方案.md` 升 v0.8（第 4 节接口表述）；未改代码 | **Status:** complete |
-| 28 | 补充参考实现原理图示例（用户 2026-12-17 指示）：从 `龙哥开源/测控二级项目/报告/` 复制 4 张示例图到 `docs/图片/`（`参考实现_测量电路原理图.png`、`参考实现_运放仿真电路.png`、`参考实现_线圈轴实物.png`、`参考实现_线圈盘建模.png`）；`docs/电磁检测方案.md` 升 v0.9（3.1 线圈骨架实物图、3.4 线圈盘建模图、4 节参考实现测量电路原理图、参考节注明出处）；`docs/调理板设计方案.md` 升 v0.4（2.1 参考实现测量电路原理图与构成说明、2.2 参考实现 Multisim 仿真原理图、参考节注明出处）；未改代码 | **Status:** complete |
-| 29 | 输入 RC 网络定为 B1 口径（用户 2026-12-17 确认）：保留参考实现“对地旁路 + 串联限流”接法，C21 由 6.2 nF 改为 100–220 pF（仅高频旁路，20 kHz 容抗 36–80 kΩ，对谐振影响约 1.2–2.5 %，避免参考图 6.2 nF 与线圈谐振电容并联把 20 kHz 谐振点拉到约 12.8 kHz）；删除“输入高通 5 kHz / 三级选频”表述；同步 `docs/调理板设计方案.md` 升 v0.5（2.1 链路与图注、2.2 参数表与输入网络说明、BOM C21、4 节、5.2、7.2 抗干扰表述）、`docs/电磁检测方案.md` 升 v0.10（第 4 节链路、第 6 节选频与旁路、FAQ）；未改代码 | **Status:** complete |
-| 30 | 生成三份硬件方案 docx 版（用户 2026-12-17 要求发给别人）：`docs/docx/电磁检测方案.docx`（6 页）、`docs/docx/调理板设计方案.docx`（6 页）、`docs/docx/主板设计方案.docx`（8 页），由对应 `.md` 经 pandoc + python-docx 排版脚本 `.tmp/md2docx.py` 生成（A4、中文标题/正文、表格列宽与表头重复、图片等比缩放与图注、页脚页码、主板 ASCII 架构图重绘为结构图）；三份均通过 skill `validate.py` 校验；`.md` 仍为唯一事实源 | **Status:** complete |
-| 31 | 主板接口三项调整（用户 2026-12-17 指示）：TB6612 模块排针直焊主板背面（不用 2×6 灰排线）、IMU963RA 接口改 2.54 mm 排母、五向按键每路加最简单 RC 滤波（1 kΩ 串联 + 100 nF 对地，内部上拉，τ≈4 ms）；同步 `docs/主板设计方案.md` 升 v0.10（引脚总表、1 节、4.1/4.2/4.4/4.6、5 节、6 节评审清单、7 节待确认项），并重新生成三份 docx（validate.py 通过，主板仍 8 页）；未改代码 | **Status:** complete |
-| 32 | 移植 IMU963RA 六轴驱动（用户 2026-12-18 确认 Q1–Q8）：实现 `code/imu963ra.[ch]`（不移植磁力计 sensor hub 与 INT1 配置；保持 `imu963ra_init` / `imu963ra_read` 并增 `imu963ra_is_ready`；单次 12 字节突发读取六轴并换算 g / dps、输出原始轴；WHO_AM_I 接受 0x6B（LSM6DSR）与 0x6C；沿用逐飞量程/ODR/滤波配置，CTRL9_XL 修正为 0x02；有限重试 5 次）；同步 `docs/软件配置方案.md` 升 v0.8、`docs/二级项目整体方案规划.md` 升 v0.11（磁力计不移植口径）、`docs/主板设计方案.md` 升 v0.11（磁场表述改振动，重新生成 docx）、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=61560 B、RO=904 B、RW=16 B、ZI=5944 B ≈ 61.0 KB），clangd `--check` 0 errors | **Status:** complete |
-| 33 | 实现四路编码器驱动（用户 2026-12-18 指示）：`code/encoder.c` 按 `encoder.h` 实现四路启动（TIM5/3/4/8，计数清零后启动，失败进 `Error_Handler`）、5 ms 计数增量读取（TIM5 32 位无符号差；TIM3/4/8 低 16 位有符号差处理回绕）并按 GMR 500 ppr×四倍频×1:30、85 mm 轮换算 m/s（0.000890 m/s/计数）；输出原始计数方向，轮位/方向标定留后续；同步 `CLAUDE.md`、`README.md`、`docs/任务书缺口清单.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=62272 B、RO=920 B、RW=16 B、ZI=5976 B ≈ 61.7 KB），clangd `--check` 0 errors | **Status:** complete |
-| 34 | 编码器口径修正（用户 2026-12-18 确认）：编码器为轮趣 MG513P30 霍尔版 13 ppr（非 GMR 500 ppr），×4 倍频 ×1:30 = 1560 计数/车轮转，5 ms 满速约 48 计数；驱动改用原始计数增量（`encoder_get_delta`，取消 m/s 换算）供速度环调参；同步 `docs/二级项目整体方案规划.md` 升 v0.12（电机/编码器计数口径、速度环反馈单位）、`docs/主板设计方案.md` 升 v0.12（对应方案版本，重新生成 docx）、`docs/软件配置方案.md` 升 v0.9、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=62256 B、RO=920 B、RW=16 B、ZI=5976 B ≈ 61.7 KB），clangd `--check` 0 errors | **Status:** complete |
-| 35 | 实现电磁采样与电机驱动（用户 2026-12-18 指示）：`code/em_track.c`（ADC1 偏移+线性度校准、5 ms 软件触发 4 Rank 轮询采样、`em_track_get_raw`、逻辑分组 CH0+CH1 与 CH2+CH3 的差和比横偏量 err∈[-1,1]）与 `code/motor.c`（TIM1 CH1–4 预装载 + 启动、PD3–PD10 方向与 PD11 STBY；`motor_set_pwm` 直接接收带符号 CCR 比较值，`MOTOR_PWM_MAX=12000` = 85% 占空比，PID 输出直接作 PWM；`motor_stop_all`）；同步方案 v0.13（速度环 PID 输出直出 PWM 比较值 ±12000 / 85%）、主板 v0.13、软件配置 v0.10（重新生成 docx）、`CLAUDE.md`、`README.md`、`docs/任务书缺口清单.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=66416 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.8 KB），clangd `--check` 0 errors | **Status:** complete |
-| 36 | PWM 改为 16 kHz（用户 2026-12-18 手改 `.ioc` 与 `Core/Src/tim.c` 的 `TIM1.Period=14999`）：核对 PSC=0 下 240 MHz÷15000=16.0 kHz 与 `.ioc` 一致；`code/motor.h` 更新 `MOTOR_PWM_MAX=12750`（0.85×15000 整）与注释、`motor.c`/`app_params.h` 注释；同步方案 v0.14（PWM 16 kHz、ARR+1=15000、±12750 计数）、电磁检测方案 v0.11（与 20 kHz 间隔 4 kHz）、调理板 v0.6、主板 v0.14、软件配置 v0.11（重新生成三份 docx）、`CLAUDE.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=66416 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.8 KB），clangd `--check` 0 errors | **Status:** complete |
-| 37 | 全面审查精简不必要防御（用户 2026-12-18 指示）：清理 encoder/em_track/imu963ra/vofa/uart/key/ips200pro/ctrl/motor 中必然成立或重复的检查（id 越界、NULL、length、差和比限幅、重复空帧、重复 GPIO 上拉重配 `key_init`、私有 spi_send 校验、switch default 等），保留缓冲区与协议上限、硬件传输返回检查及关键初始化自检；同步 `CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=65944 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.3 KB），clangd `--check` 0 errors | **Status:** complete |
-| 38 | 统一速度/输出量纲并恢复 motor switch（用户 2026-12-18 指示）：`ctrl.h` 定义 `CTRL_COUNTS_PER_MPS=29.21f`（目标 m/s → 5 ms 原始计数增量，PID 误差用计数/5 ms；输出直接 PWM 比较值 ±12750，不限 ±1），`ctrl.h`/`app_params.h` 注释同步；`motor.c` 通道分派恢复 switch-case 并保留 default；同步方案 v0.15、主板 v0.15、软件配置 v0.12（重新生成 docx）与三文件；Keil `-j0` 0 Error / 0 Warning（Code=65944 B、RO=936 B、RW=16 B、ZI=5992 B ≈ 65.3 KB），clangd `--check` 0 errors | **Status:** complete |
-| 39 | 文档与工作区整理（用户 2026-12-18 指示）：`CLAUDE.md` 五节补全当前编码器/电机/速度量纲/ADC 接口口径；方案 6 节目录注释同步实际驱动职责并升 v0.16、主板 v0.16、软件配置 v0.13（重新生成三份 docx）、`docs/任务书缺口清单.md` 编码器措辞更新；清理 `.tmp` 中间文件（保留目录）；三文件更新版本与构建记录，待提交 | **Status:** complete |
-| 40 | 极简参数菜单 + 内部 Flash 追加日志保存（用户 2026-12-18 确认）：W25Q64 因核心板固定接 PD11/PD12/PD13/PE2 与现有引脚冲突且板已开不可用；改用 H750 内部 128 KB 扇区末尾 16 KB（0x0801C000–0x0801FFFF）只追加不擦除日志：记录 64 B（16 B 头 magic/version/size/seq/CRC32 + 24 B 六个 float：cruise/turn/steer_kp/kp2/kd/kd2），256 槽；自定义 scatter（IROM1 0x1C000、`.ramfunc` 放 AXI SRAM 0x24000000）使 Flash word 编程函数在 RAM 执行；`app_params_init/save/restore_defaults` + `screen_menu()` 上电阻塞菜单（主菜单/速度参数/转向环/系统，按键上/下直觉方向）；`app_init` 在 `screen_init` 后调用菜单；同步方案 v0.17、主板 v0.17、软件配置 v0.14、任务书缺口清单、CLAUDE、README 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=71024 B、RO=1284 B、RW=16 B、ZI=6108 B ≈ 70.6 KB），clangd `--check` 0 errors | **Status:** complete |
-| 41 | 代码审查与文档同步（用户 2026-12-18 指示）：`em_track.c` 修正 TIM6 中断（优先级 0）内 `HAL_ADC_PollForConversion` 依赖 SysTick（优先级 15）超时导致异常时卡死的问题——初始化校准后 `HAL_ADC_Start` 使能并保持 ADC 使能，5 ms 中断内仅 `HAL_ADC_Start` 重启扫描 + 逐 Rank 有界自旋等 `ADC_FLAG_EOC`（20000 次上限）+ `HAL_ADC_GetValue`，不再每拍 `HAL_ADC_Stop`；`app_params.c` 仅实际进入编程流程才推进 `s_next_slot` 并增记录 64 B 编译期尺寸检查；`screen.c` 保存失败提示改「保存失败(日志满/写错)」；修正 encoder/motor/key/imu963ra/ctrl 注释；同步 `docs/二级项目整体方案规划.md` v0.18、`docs/主板设计方案.md` v0.18、`docs/软件配置方案.md` v0.15（重新生成三份 docx）、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=69824 B、RO=1292 B、RW=16 B、ZI=6108 B ≈ 69.5 KB Flash），clangd `--check` 全部改动文件 0 errors | **Status:** complete |
-| 42 | 电磁采样周期改为与转向环同拍 10 ms（用户 2026-12-18 指示）：保留单函数 `em_track_update()`，`isr.c` 将其移入 `STEER_TICK_DIVIDER` 分频分支，与 `ctrl_steer_update()` 同为 TIM6 每 2 拍（10 ms，100 Hz）调用（先采样解算后转向）；`em_track.c/.h` 与 `CLAUDE.md` 接口说明同步；`docs/二级项目整体方案规划.md` v0.19、`docs/主板设计方案.md` v0.19、`docs/电磁检测方案.md` v0.12、`docs/调理板设计方案.md` v0.7、`docs/软件配置方案.md` v0.16 同步并重新生成三份 docx（对应方案 v0.19）；三文件记录；Keil `-j0` 0 Error / 0 Warning（Code=69824 B、RO=1292 B、RW=16 B、ZI=6108 B ≈ 69.5 KB Flash），clangd `--check` 改动文件 0 errors；误差 `(A-B)/(A+B)` 单端非负天然 [-1,1]，total=0 返回 0，未做软件限幅 | **Status:** complete |
-| 43 | 竞赛常见做法调研与周期内 5 次采样滤波（用户 2026-12-18 指示）：保留 `em_track_update()` 单函数与 10 ms（100 Hz，转向环同拍）周期，内部连续 5 轮 4 Rank 采样，逐通道去 1 最大/1 最小后对剩余 3 次求平均再算差和比（EOC 后等 EOS 确认序列结束再重启下一轮；任一轮超时丢弃整批保留上次值）；`em_track_get_raw()` 返回滤波后预归一化值；同步方案 v0.20、主板 v0.20、电磁检测方案 v0.13、调理板设计方案 v0.8、软件配置方案 v0.17（重新生成三份 docx）、CLAUDE、README 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=70104 B、RO=1292 B、RW=16 B、ZI=6108 B ≈ 69.7 KB Flash），clangd `--check` em_track.c/.h 0 errors | **Status:** complete |
-| 44 | 停车跳过采样与 ADC 失效处理（用户 2026-12-18 指示）：`ctrl.h/.c` 新增 `ctrl_is_stopped()`；`isr.c` 停车锁存期间跳过 `em_track_update()` 与 `ctrl_steer_update()`，仅保留速度环停车输出；`em_track.c/.h` 任一轮采样失败调用 `em_track_sample_invalid()` 清横偏并置无效，新增 `em_track_is_valid()`，`em_track_get_error()` 无效时返回 0，`em_track_get_raw()` 无效返回 false；核对 NXP 智能车项目（`ysu-znc-21-smarteyes`）确认其 5 ms PIT 中断内调用 `imu_get()` 阻塞读 IMU（LPSPI 无 tick 超时，故障同样会阻塞），据此修正 `imu963ra.h`/文档措辞（正常可在 TIM6 中断读取，HAL SPI 异常超时不生效）；同步方案 v0.21、主板 v0.21、软件配置 v0.18（三份 docx 重新生成校验）、CLAUDE、README 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=70136 B、RO=1292 B、RW=16 B、ZI=6108 B ≈ 69.8 KB Flash），clangd `--check` 改动文件 0 errors | **Status:** complete |
-
-| 45 | 注释补全与 Flash 参数记录压缩（用户 2026-12-18 指示）：为 `code/` 中缺少注释的文件作用域变量、结构体/枚举成员与宏定义补注释；将 Flash 参数记录由 64 B 压缩为 32 B（8 B 头：magic 0xA5/version=2/uint16 seq/CRC32 + 24 B `float data[6]`，`APP_FLASH_RECORD_BYTES=32`，16 KB 共 512 槽，每次保存只编程 1 个 Flash word）；同步 `app_params.h`、`CLAUDE.md`、`README.md`、`docs/软件配置方案.md`；Keil `-j0` 0 Error / 0 Warning（Code=70000 B、RO=1292 B、RW=16 B、ZI=6108 B） | **Status:** complete |
-| 46 | 停车仅停控制/PWM、删除位置式 PID、传感器数据页与参数唯一源（用户 2026-12-18 指示）：`isr.c` 编码器与电磁采样始终运行，停车锁存仅跳过 `ctrl_steer_update()` 与速度 PID 并输出 PWM 0；删除 `pid_pos_t`/`pid_pos_*`；`screen.c` 主菜单增至 5 项并新增“传感器数据”只读页（编码器 4 路原始计数增量与换算速度、电磁 4 通道原始值/横偏/有效标志，菜单阶段 TIM6 未启动由主循环按 5 ms/10 ms 手动驱动采样，左键返回）；删除 `AppParamsStored`，Flash 持久化字段经 `s_saved_fields` 直接引用 `g_app_params` 的 6 个成员；同步 `ctrl.h`、`ctrl.c`、`screen.h`、`pid.h` 与文档；Keil `-j0` 0 Error / 0 Warning（Code=71224 B、RO=1516 B、RW=16 B、ZI=6132 B）；代码提交 `fd260a0` | **Status:** complete |
-| 47 | 文档同步（用户 2026-12-18 指示）：`docs/二级项目整体方案规划.md` 升 v0.22（体积 71.0 KB、模块/调度说明）、`docs/主板设计方案.md` 升 v0.22、`docs/软件配置方案.md` 升 v0.19（512 槽 × 32 B 记录与字段表、菜单实测项、构建占用）、`docs/任务书缺口清单.md`（传感器数据页/增量式与双PD/32 B 记录）；重新生成三份 docx；同步 `CLAUDE.md`、`README.md` 与三文件 | **Status:** complete |
-
-| 48 | IMU 有界阻塞读取与停车回菜单（用户 2026-12-18 指示）：`imu963ra.c` 去掉 HAL SPI 阻塞收发，改为 SPI2 寄存器有界轮询（`IMU963RA_SPI_SPIN_LIMIT=20000`，TXP/RXP/EOT + 错误标志检查清理），`imu963ra_read` 可在 TIM6 中断安全调用；菜单从 `app_init` 移至主循环：`screen_init` 返回成功状态并新增 `screen_is_ready()`，上电屏幕可用时置停车锁存，`app_main` 在停车锁存且屏幕可用时进入阻塞 `screen_menu()`，串口 `stop` 后自动回菜单，页面/标签只创建一次复用，传感器页由 TIM6 采样、约 100 ms 刷新，选“开始运行”退出并 `ctrl_release_stop()`；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.23、`docs/主板设计方案.md` v0.23、`docs/软件配置方案.md` v0.20、`docs/任务书缺口清单.md` 与三文件，重生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=70008 B、RO=1516 B、RW=16 B、ZI=6132 B ≈ 69.8 KB Flash） | **Status:** complete |
-| 49 | 实现 `ctrl` 控制环（用户 2026-12-18 指示，参考 NXP `ysu-znc-21-smarteyes` 取舍）：`ctrl.c` 四轮速度增量式 PID（5 ms，反馈编码器原始计数增量、输出 PWM 比较值 ±12750）+ 双PD 转向（10 ms，读 `em_track_get_error()`/`imu963ra_read()` 陀螺 z 轴，增益/限幅/死区每拍从 `g_app_params` 同步）+ 赛道元素状态机（首版直道 ↔ 直角弯，阈值 0.70/0.45 各连续 5 拍迟滞）+ 基础速度步进（每 5 ms 加速 0.01 / 减速 0.025 m/s 步长）+ 电磁失效降速（连续 100 ms 目标 0）+ 逐轮堵转降额（80 拍触发，PWM×0.3 保持 200 拍）+ 停车/起步状态复位 + 装车方向/左右常量表（`s_motor_dir`/`s_encoder_dir`/`s_wheel_side`）；`ctrl.h` 接口注释与 `docs/二级项目整体方案规划.md` v0.24、`docs/主板设计方案.md` v0.24、`docs/软件配置方案.md` v0.21、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md` 同步，重生成 docx；Keil `-j0` 0 Error / 0 Warning（Code=74272 B、RO=1568 B、RW=16 B、ZI=6356 B ≈ 72.5 KB Flash），clangd `--check` ctrl.c 0 errors | **Status:** complete |
-| 50 | 简化停车/菜单逻辑（用户 2026-12-18 指示）：删除 `ctrl` 停车锁存与 `ctrl_request_stop`/`ctrl_release_stop`/`ctrl_is_stopped`；`app.h` 增运行态标志 `g_app_running`；`app.c` 的 `app_stop_to_menu()` 在上电有屏或串口 `stop` 时直接置非运行态、`motor_stop_all()` 并阻塞进入 `screen_menu()`，选“开始运行”返回后 `ctrl_init()` 重载参数/复位控制状态再置运行态；`isr.c` 非运行态保持 `encoder_update()`/`em_track_update()` 采样、跳过两环控制并每拍 `motor_stop_all()`；`ctrl.c` 删除停车分支与起步/停车边缘状态；`screen.c` 退出菜单不再调用控制 API；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md`、`docs/软件配置方案.md`、`docs/任务书缺口清单.md` 与三文件；Keil `-j0` 0 Error / 0 Warning（Code=74112 B、RO=1568 B、RW=16 B、ZI=6356 B ≈ 72.4 KB Flash），clangd 改动文件 0 errors | **Status:** complete |
-| 51 | 屏幕改为发车必需外设、发车后关闭屏幕、串口发车后发送与 IMU 3 s 零偏校准（用户 2026-12-18 指示）：`app_init` 时钟自检后先 `ips200pro_init()`/`screen_init()`，失败进 `Error_Handler()`，删除 `screen_is_ready`/`screen_update` 与无屏直跑分支；`screen_init` 仅建启动页静态两行，删除 20 Hz 刷新；`screen_menu()` 进入点亮背光（100）、退出（选开始运行）发送背光 0 关闭屏幕，菜单内屏幕发送/创建失败进 `Error_Handler()`；`app_main` 首次必停菜单、运行期不再刷新屏幕，VOFA 波形仅在 `g_app_running` 运行态发送；`imu963ra_init` 末尾静止约 3 s（10 ms×300）平均三轴陀螺零偏，`imu963ra_read` 输出扣零偏；电磁不做静止零偏；自动停车暂不做；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.25、`docs/主板设计方案.md` v0.25、`docs/软件配置方案.md` v0.22、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73796 B、RO=1528 B、RW=16 B、ZI=6292 B ≈ 72.1 KB Flash） | **Status:** complete |
-| 52 | IMU 零偏改为手动常量、发车延时 1 s 与缓启动确认（用户 2026-12-18 指示）：删除 `imu963ra_init` 约 3 s 自动静止采样，改为 `imu963ra.c` 顶部编译期常量 `IMU963RA_GYRO_BIAS_X/Y/Z_DPS`（默认 0 占位，用户手动测量后填写），`imu963ra_read()` 输出扣常量；`app.c` 增 `APP_START_DELAY_MS=1000`，`app_stop_to_menu()` 在 `screen_menu()` 返回（已关屏）后 `HAL_Delay(1000)` 再 `ctrl_init()`/置运行态，期间 PWM 0、采样继续；起步基础速度从 0 按 `CTRL_BASE_SPEED_STEP_UP_MPS=0.01 m/s/5 ms` 步进缓启动（现有逻辑确认）；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.26、`docs/主板设计方案.md` v0.26、`docs/软件配置方案.md` v0.23、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73540 B、RO=1540 B、RW=16 B、ZI=6276 B ≈ 71.8 KB Flash） | **Status:** complete |
-| 53 | 基础速度步进拆分三档（用户 2026-12-18 指示，参考 NXP 非对称加减速系数并查公开资料）：`ctrl.c` 用 `CTRL_START_SPEED_STEP_MPS=0.005`（起步 ≈1.0 m/s²）、`CTRL_RUN_ACCEL_STEP_MPS=0.01`（运行加速 ≈2.0 m/s²）、`CTRL_DECEL_STEP_MPS=0.025`（减速 ≈5.0 m/s²）替代原单一增减步长；新增 `s_launching`（`ctrl_init` 置 true，起步基础速度达到当前正目标后清除，之后加速用运行档，下降始终用减速档）；`ctrl.h` 接口注释同步；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.27、`docs/主板设计方案.md` v0.27、`docs/软件配置方案.md` v0.24、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73788 B、RO=1540 B、RW=16 B、ZI=6276 B ≈ 72.1 KB Flash） | **Status:** complete |
-| 54 | 速度单位统一为脉冲/5 ms（用户 2026-12-19 指示）：参数 `cruise_speed_mps/turn_speed_mps` 改名 `cruise_speed_pulse/turn_speed_pulse`（脉冲/5 ms，Flash 记录 `version` 2→3 使旧 m/s 记录失效跳过）；`ctrl.c/h` 所有速度/差速/步进/失效与堵转阈值/`CtrlDebug` 字段改脉冲/5 ms（步进改 `CTRL_START_SPEED_STEP_PULSE=0.15`/`CTRL_RUN_ACCEL_STEP_PULSE=0.30`/`CTRL_DECEL_STEP_PULSE=0.75`；堵转目标 >9 脉冲、实测 <1.5 脉冲），删除 `CTRL_COUNTS_PER_MPS` 换算（VOFA 通道 0–3/6 改脉冲）；`screen.c` 速度页按脉冲整数调参（步长 1，直道 0–47、弯道 0–38 脉冲/5 ms）并显示对应真实速度（`SCREEN_PULSE_PER_MPS=29.21` 仅菜单显示用），传感器页速度改显示脉冲/5 ms；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.28、`docs/主板设计方案.md` v0.28、`docs/软件配置方案.md` v0.25、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73716 B、RO=1572 B、RW=16 B、ZI=6276 B ≈ 72.0 KB Flash） | **Status:** complete |
-| 55 | 速度目标/步进全部改为整数（用户 2026-12-19 指示）：`AppParams` 速度字段改 `uint16_t` 整数脉冲（`cruise_speed_pulse`/`turn_speed_pulse`），Flash 仍存 6 float（version=3，加载四舍五入回整数、`s_saved_fields[4]` 仅存转向 4 增益）；`ctrl.c` 基础速度/目标改 `int32_t` 整数脉冲，三档步进改 20 拍整数分频（`CTRL_SPEED_STEP_PERIOD=20`，`CTRL_START_SPEED_STEP_UNITS=3`/`CTRL_RUN_ACCEL_STEP_UNITS=6`/`CTRL_DECEL_STEP_UNITS=15`，每满 20 拍才 ±1 脉冲，等价约 0.15/0.30/0.75 脉冲每拍），`s_steer_diff_pulse` 取整（`ctrl_round_pulse()`）使左右轮目标均为整数脉冲；`ctrl_speed_set_target(int32_t,int32_t)`；`screen.c` 速度菜单改整数步长 1 脉冲（上限 47/38）并显示 `直道:%u脉冲(%sm/s)`；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.29、`docs/主板设计方案.md` v0.29、`docs/软件配置方案.md` v0.26、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73892 B、RO=1556 B、RW=16 B、ZI=6284 B ≈ 72.2 KB Flash） | **Status:** complete |
-| 56 | 驱动内方向标定与代码注释整理（用户 2026-12-19 指示）：电机驱动方向表 `s_motor_dir[4]` 移入 `motor.c`（`motor_set_pwm` 内翻转 PWM 符号）、编码器方向表 `s_encoder_dir[4]` 移入 `encoder.c`（`encoder_update` 输出校正增量），`ctrl.c` 只保留 `s_wheel_side[4]` 左右归属，上层不再维护方向表；全面整理 `code/` 注释，统一文件头/分段/字段注释风格并精简冗长说明（ctrl、ctrl.h、app、app.h、app_params.c/.h、isr、em_track.c/.h、imu963ra.c/.h、screen.c、uart.c/.h 等）；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.30、`docs/主板设计方案.md` v0.30、`docs/软件配置方案.md` v0.27、`docs/任务书缺口清单.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73852 B、RO=1532 B、RW=16 B、ZI=6284 B ≈ 72.1 KB Flash） | **Status:** complete |
-| 57 | 审查小项处理（用户 2026-12-19 指示）：`uart.c/.h` 增 `uart_rx_flush()` 清空 RX 环；`app.c` 行解析状态改文件作用域并在 `app_stop_to_menu()` 末尾 `app_serial_reset()` 丢弃菜单/停机期间串口积压与未完成行；`screen.c` 进入菜单先快照按键位图，已按住的键松开重按才触发；`ctrl.c/.h` 删除未使用的 `ctrl_speed_set_target()`/`ctrl_steer_get_element()` 与冗余 `ctrl_steer_gains_sync()`（双PD 参数仅由 `ctrl_init()` 从 `g_app_params` 载入）；修正 `pid.h`/`app_params.c/.h` 误差限幅注释，`screen_init()` 启动页 ID/标签改局部变量；同步 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.31、`docs/主板设计方案.md` v0.31、`docs/软件配置方案.md` v0.28 并重新生成三份 docx，`.gitignore` 忽略外部参考图/目录，更新三文件；Keil `-r -j0` 0 Error / 0 Warning（Code=73884 B、RO=1532 B、RW=16 B、ZI=6276 B ≈ 72.2 KB Flash） | **Status:** complete |
-| 58 | 方案变更：电机改轮趣 MG310P20 GMR 500 线（用户 2026-12-19 指示，先改方案文档、未改代码）：保持 3S 供电；车轮 65/85 mm 待装车称重后定（65 mm 推荐，新增决策表与 20° 坡推力/可支撑车重/轮速对比）；同步 `docs/二级项目整体方案规划.md` 升 v0.32（选型、电气预算、40818 计数/轮编码器口径、GMR 电平与 PH2.0 线序、25 mm 支架/3 mm 轴机械适配、控制量纲待同步标注、风险与待确认）、`docs/主板设计方案.md` 升 v0.32（主板框图 MG310×4、GMR 500 线适配与 3S 堵转 3.0–3.4A/台走线校核、待确认项）、`docs/软件配置方案.md` 升 v0.29（编码器 GMR 口径、实测判据与当前固件 MG513 口径说明）、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md`；更新 `docs/docx/md2docx.py` 主板框图并重新生成三份 docx（主板/电磁/调理板）；固件仍按 MG513P30 霍尔 13 ppr 口径，待代码同步；未改代码、未重新编译 | **Status:** complete |
-| 59 | 轮径定案 65 mm（用户 2026-12-19 称重后确认，仍仅改方案文档、未改代码）：实测车模+电机 511 g、65 mm 轮 142 g、85 mm 轮 409 g；按 MG310 额定扭矩核算 20° 坡（μr≈0.03）上限 65 mm 约 1.33 kg、85 mm 约 1.02 kg，扣除已知重量余量约 0.68 kg / 0.10 kg，选 65 mm（总重 653 g）；同步 `docs/二级项目整体方案规划.md` 升 v0.33（车轮行、选型结论表与实测重量、电气预算电流、65 mm 单口径 999 脉冲/(m/s)、控制/风险/待确认）、`docs/主板设计方案.md` 升 v0.33、`docs/软件配置方案.md` 升 v0.30（注补 65 mm 换算）、`CLAUDE.md`、`README.md`、`findings.md`/`task_plan.md`/`progress.md`，重新生成三份 docx；固件仍按 MG513P30 霍尔 13 ppr/1560 计数口径，待代码同步；未改代码、未重新编译 | **Status:** complete |
-| 60 | 固件同步 MG310P20 GMR 500 线 + 65 mm 轮 + 真实速度 m/s（用户 2026-12-19 确认：仅设置/显示两位小数、计算不舍入、调参不设限）：`encoder.[ch]` 按 40818 计数/车轮转、65 mm 轮换算真实速度（1 计数/5 ms≈0.0010006 m/s），新增 `encoder_get_speed_mps()`（保留 `encoder_get_delta()`）；`ctrl.[ch]` 速度目标/反馈/差速 Δv/PID/堵转阈值/诊断全改 m/s（float 不舍入，基础速度物理加速度步进 1.0/2.05/5.14 m/s²，堵转 0.31/0.05 m/s）；`app_params.[ch]` 两速度改 float m/s，Flash 记录 version 3→4（此前未保存）；`screen.c` 速度 0.01 m/s 步进/两位小数显示/不设上限，转向增益取消限幅，传感器页显示 m/s（两位小数）+原始计数；`app.c` VOFA 通道 0–3/6 改 m/s；同步 `docs/二级项目整体方案规划.md` v0.34、`docs/主板设计方案.md` v0.34、`docs/软件配置方案.md` v0.31、`docs/任务书缺口清单.md`、`CLAUDE.md`、`README.md`、`findings.md` 与三文件，重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73652 B、RO=1496 B、RW=16 B、ZI=6292 B ≈ 71.9 KB Flash），clangd `--check` encoder/ctrl/app_params/screen/app 均 0 errors | **Status:** complete |
-| 61 | 固件首版范围约定同步文档与注释（用户 2026-12-19 确认：不做运行期仪表盘与运行期按键，屏幕/按键仅非运行态使用；速度环参数不使用菜单调参；圆环/坡道识别、电磁幅值有效性判据、自动停车延后）：更新 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.35、`docs/主板设计方案.md` v0.35、`docs/软件配置方案.md` v0.32、`docs/任务书缺口清单.md` 清除“正式仪表盘待实现/运行期按键消费者待实现”等旧口径并写明范围约定与延后项；检查 `code/` 全部文件注释，`app.c`、`screen.c/.h`、`key.c/.h`、`ctrl.c/.h`、`em_track.h`、`app_params.c/.h` 注明屏幕/按键仅非运行态、速度环参数只改默认值、元素/幅值判据延后；重新生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73652 B、RO=1496 B、RW=16 B、ZI=6292 B ≈ 71.9 KB Flash），clangd `--check` app.c/screen.c 0 errors；同步三文件 | **Status:** complete |
-| 62 | 屏 INT 改接 PB4 握手与文档同步（用户 2026-12-20 指示）：决定接入 INT（屏 INT→PB4，GPIO 输入上拉、轮询就绪、不使能 EXTI）；`ips200pro.c` 去掉 200 ms 复位加长与 10 ms 包间固定延时，改为每包前等待 PB4 INT 高（300 ms 超时返回 false）、复位恢复 20 ms；`ips200pro.h`、`app.c`（屏幕初始化失败检查 `Error_Handler()`）注释/逻辑同步；更新 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.37、`docs/主板设计方案.md` v0.37、`docs/软件配置方案.md` v0.34（PB4 GPIO_Input + Pull-up、不使能 EXTI、CubeMX 配置），重新生成三份 docx；Keil `-j0` 0 Error / 1 Warning（`L6329W` 测试固件未引用 `.ramfunc`；Code=64144 B、RO=1184 B、RW=16 B、ZI=6192 B），clangd 0 errors；待用户 CubeMX 配 PB4、桌面 INT→PB4 接线后复测；临时 bench_test 未提交 | **Status:** complete |
-| 63 | 桌面测试结果与文档注释终同步（用户 2026-12-20 指示，提交前）：串口、IMU963RA、IPS200PRO（INT→PB4）显示/菜单、编码器单 FL 接口轮流 4 个均已实测通过；删除临时 `bench_test.c/.h` 与 `.tmp/bench_test_plan.md`，恢复 `main.c`/`uvprojx`（IROM 显示 size 恢复 0x1C000）/`uvoptx`；`app.c` 保持用户还原后的原版（初始化返回值未检查），文档与注释按现状修正并写入核心板实测状态；保留 PB4 CubeMX 配置（`gpio.c`/`.ioc`）、`ips200pro.c/.h` INT 等待驱动与 `imu963ra.c` 零偏常量；更新 `CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.37、`docs/主板设计方案.md` v0.37、`docs/软件配置方案.md` v0.34、`docs/任务书缺口清单.md`，重生成三份 docx；Keil `-j0` 0 Error / 0 Warning（Code=73772 B、RO=1496 B、RW=16 B、ZI=6292 B ≈ 72.0 KB Flash）；提交 git | **Status:** complete |
-| 64 | 移除堵转判断并同步文档（用户 2026-12-24 确认：本工程不用判断是否堵转，已考察无风险）：`ctrl.c` 删除堵转阈值宏（0.31/0.05 m/s、80/200 拍、PWM×0.3）、`s_stall_cnt`/`s_derate_cnt` 与 `ctrl_stall_apply()`，速度环 PID 输出直接送 `motor_set_pwm()`；`ctrl.h` 注释同步；`CLAUDE.md`、`README.md`、`docs/二级项目整体方案规划.md` v0.41、`docs/主板设计方案.md` v0.41、`docs/软件配置方案.md` v0.38、`docs/任务书缺口清单.md` 删除堵转降额/软件禁堵转表述并同步构建体积，重新生成三份 docx；Keil `-r -j0` 0 Error / 0 Warning（Code=41308 B、RO=1116 B、RW=16 B、ZI=6500 B ≈ 40.3 KB Flash） | **Status:** complete |
-| 65 | 消除三目运算并将 PWM 输出改为整数（用户 2026-12-24 指示）：`code/` 全部三目改 if/else（含 `vl53l3cx` 8 处；`pid.h` 的 `PID_ABS` 改 `static inline pid_abs()`；`app_params.c` 编译期断言改算术表达式）；`motor_set_pwm(MotorId, int32_t)`，`ctrl.c` 的 PID 浮点输出转 `int32_t` 送驱动；同步 `CLAUDE.md`/`README.md`/方案 v0.41/软件配置 v0.38 体积数字；Keil `-r -j0` 0 Error / 0 Warning（Code=41380 B、RO=1116 B、RW=16 B、ZI=6500 B ≈ 40.4 KB Flash） | **Status:** complete |
+| # | 日期 | 阶段 | Status |
+| --- | --- | --- | --- |
+| 1 | 2026-12-14 | 首次 CubeMX 配置检查并列 12 项修正项 | **Status:** complete |
+| 2 | 2026-12-16 | 恢复 480 MHz 时钟树并重配 ADC / 编码器 / GPIO / 串口，删除 TIM2 | **Status:** complete |
+| 3 | 2026-12-16 | SPI 时钟定案：PLL3P 60 MHz（SPI2 7.5 MHz、SPI3 30 MHz，后于方案 A 改为 SPI3 7.5 MHz 接 NRF24） | **Status:** complete |
+| 4 | 2026-12-16 | 代码生成与 Keil 编译验证 | **Status:** complete |
+| 5 | 2026-12-16 | 文档全面同步为最终配置口径 | **Status:** complete |
+| 6 | 2026-12-16 | 文档去历史化 | **Status:** complete |
+| 7 | 2026-12-16 | 目录与命名调整：三文件移至根目录，新建 `docs/` | **Status:** complete |
+| 8 | 2026-12-16 | git 提交外设配置、生成代码与文档重组 | **Status:** complete |
+| 9 | 2026-12-16 | 建立 `code/` 模块框架并挂入 Keil 工程 | **Status:** complete |
+| 10 | 2026-12-17 | 生成 clangd 配置（`.clangd` / `compile_flags.txt`） | **Status:** complete |
+| 11 | 2026-12-17 | `app_init` 初始化序列接入 `main.c` | **Status:** complete |
+| 12 | — | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
+| 13 | — | 驱动模块开发（`code/` 各模块，含 NRF24 PRX 与 ToF 驱动，未接入 `app`） | **Status:** complete |
+| 14 | 2026-12-17 | 调度口径调整：TIM6 5 ms、速度环 5 ms、转向环 10 ms | **Status:** complete |
+| 15 | 2026-12-17 | 按键扫描 10 ms 时间片并去除物理位置/轴向预设 | **Status:** complete |
+| 16 | 2026-12-17 | 代码可读性审查与 `isr`/`app` 注释整理 | **Status:** complete |
+| 17 | 2026-12-17 | 速度环改增量式 PID，按键换知识库状态机 | **Status:** complete |
+| 18 | 2026-12-17 | 移植 IPS200PRO 协议屏驱动（写接口子集） | **Status:** complete |
+| 19 | 2026-12-17 | 补齐 IPS200PRO 写接口 | **Status:** complete |
+| 20 | 2026-12-17 | USART1 调试串口与 VOFA JustFloat 波形 | **Status:** complete |
+| 21 | 2026-12-17 | 文档整理与跨文档口径核对 | **Status:** complete |
+| 22 | 2026-12-17 | 电源方案定案：TB6612 模块 J3 稳压输出供电 | **Status:** complete |
+| 23 | 2026-12-17 | 精简主板设计方案接口章节 | **Status:** complete |
+| 24 | 2026-12-17 | 调理供电接口调整：主板不设模拟 LDO，调理板本地 LDO | **Status:** complete |
+| 25 | 2026-12-17 | 拆分线圈与调理板文档，新增 `调理板设计方案.md` | **Status:** complete |
+| 26 | 2026-12-17 | 主板与调理板连接器定为 XH2.54 6P | **Status:** complete |
+| 27 | 2026-12-17 | 线圈改直焊调理板 | **Status:** complete |
+| 28 | 2026-12-17 | 补充参考实现原理图示例图 | **Status:** complete |
+| 29 | 2026-12-17 | 输入 RC 网络定为 B1 口径（C21 100–220 pF） | **Status:** complete |
+| 30 | 2026-12-17 | 三份硬件方案 Word 导出（后改为按需运行 `md2docx.py`） | **Status:** complete |
+| 31 | 2026-12-17 | 主板接口调整：TB6612 直焊、IMU 排母、按键 RC 滤波 | **Status:** complete |
+| 32 | 2026-12-18 | 移植 IMU963RA 六轴驱动 | **Status:** complete |
+| 33 | 2026-12-18 | 实现四路编码器驱动 | **Status:** complete |
+| 34 | 2026-12-18 | 编码器口径修正（后于阶段 58–60 改为 MG310P20 GMR 500 线） | **Status:** complete |
+| 35 | 2026-12-18 | 实现电磁采样与电机驱动 | **Status:** complete |
+| 36 | 2026-12-18 | PWM 改为 16 kHz（TIM1 ARR=14999） | **Status:** complete |
+| 37 | 2026-12-18 | 全面审查并精简不必要防御 | **Status:** complete |
+| 38 | 2026-12-18 | 统一速度/输出量纲并恢复 motor switch | **Status:** complete |
+| 39 | 2026-12-18 | 文档与工作区整理 | **Status:** complete |
+| 40 | 2026-12-18 | 极简参数菜单与内部 Flash 追加日志保存 | **Status:** complete |
+| 41 | 2026-12-18 | 代码审查与文档同步（ADC 中断安全修复等） | **Status:** complete |
+| 42 | 2026-12-18 | 电磁采样周期改为与转向环同拍 10 ms | **Status:** complete |
+| 43 | 2026-12-18 | 周期内 5 次采样去极值平均 | **Status:** complete |
+| 44 | 2026-12-18 | 停车跳过采样与 ADC 失效处理 | **Status:** complete |
+| 45 | 2026-12-18 | 注释补全与 Flash 参数记录压缩到 32 B | **Status:** complete |
+| 46 | 2026-12-18 | 停车仅停控制/PWM、删除位置式 PID、传感器数据页与参数唯一源 | **Status:** complete |
+| 47 | 2026-12-18 | 文档同步 | **Status:** complete |
+| 48 | 2026-12-18 | IMU 有界阻塞读取与停车回菜单 | **Status:** complete |
+| 49 | 2026-12-18 | 实现 `ctrl` 控制环 | **Status:** complete |
+| 50 | 2026-12-18 | 简化停车/菜单逻辑（`g_app_running` 与 `app_stop_to_menu`） | **Status:** complete |
+| 51 | 2026-12-18 | 屏幕改发车必需/运行期关屏、串口发车后发送与 IMU 3 s 零偏 | **Status:** complete |
+| 52 | 2026-12-18 | IMU 零偏改手动常量、发车延时 1 s 与缓启动 | **Status:** complete |
+| 53 | 2026-12-18 | 基础速度步进拆三档（起步/加速/减速） | **Status:** complete |
+| 54 | 2026-12-19 | 速度单位统一为脉冲/5 ms（后于阶段 60 恢复 m/s） | **Status:** complete |
+| 55 | 2026-12-19 | 速度目标/步进改整数（后于阶段 60 恢复 m/s） | **Status:** complete |
+| 56 | 2026-12-19 | 方向标定移入驱动与代码注释整理 | **Status:** complete |
+| 57 | 2026-12-19 | 审查小项处理（串口清空、菜单按键快照、无用 API 清理等） | **Status:** complete |
+| 58 | 2026-12-19 | 方案变更：电机改轮趣 MG310P20 GMR 500 线（先改方案） | **Status:** complete |
+| 59 | 2026-12-19 | 称重后轮径定案 65 mm | **Status:** complete |
+| 60 | 2026-12-19 | 固件同步 MG310P20 + 65 mm 轮 + 真实速度 m/s（Flash version=4） | **Status:** complete |
+| 61 | 2026-12-19 | 固件首版范围约定同步文档与注释 | **Status:** complete |
+| 62 | 2026-12-20 | 屏 INT 改接 PB4 握手与文档同步 | **Status:** complete |
+| 63 | 2026-12-20 | 桌面驱动测试收尾与文档注释同步 | **Status:** complete |
+| 64 | 2026-12-24 | 移除堵转判断并同步文档 | **Status:** complete |
+| 65 | 2026-12-24 | 消除三目运算并将 PWM 输出改为整数 | **Status:** complete |
+| 66 | 2026-12-24 | 复查三目并补充整数 PWM 文档 | **Status:** complete |
+| 67 | 2026-12-24 | 新建遥控器工程 `remote-controller/` | **Status:** complete |
+| 68 | 2026-12-24 | 遥控器功能与上下行协议定稿 | **Status:** complete |
+| 69 | 2026-12-24 | 遥控器文档收尾整理 | **Status:** complete |
+| 70 | 2026-12-24 | 工作区文档全面审查与重档整理 | **Status:** complete |
+| 71 | 2026-12-24 | 文档合并与工作区清理（遥控器两篇合并为 `docs/遥控器方案.md`，压缩 `task_plan.md`/`findings.md`，删除生成 docx 与 `.tmp`） | **Status:** complete |
 
 ## 下一步
 
-1. 实车标定与整定：电机 MG310P20 GMR 500 线 + 65 mm 轮 + 3S + 真实速度 m/s 速度域已写入固件（Flash version=4，此前未保存数据；速度环/转向增益当前默认 0），按实车标定巡航/弯道速度与 m/s 域 PID/双PD 增益、方向/左右表、线圈极性；装车核对 1 计数/5 ms≈0.0010006 m/s 与 40818 计数/车轮转；装车前核对 GMR 3.3V 电平/PH2.0 线序与 25 mm 支架 3 mm 轴轮毂；速度环参数与转向 `err_limit/out_limit/dead` 不进菜单/Flash，只改 `app_params.c` 默认值。`ctrl` 控制环（四轮速度增量式 PID、双PD、直道/直角弯元素状态机、电磁失效降速）已实现，但 `g_app_params` 默认速度/转向增益/转向差速限幅当前为 0，装车标定（方向表在 `motor.c`/`encoder.c`、左右归属在 `ctrl.c`、线圈极性）与实车整定待做；范围约定（2026-12-19）：屏幕与按键只在非运行态（启动页/参数菜单）使用（运行期关屏、不做仪表盘、不使用按键），圆环/坡道识别、电磁幅值有效性判据、自动停车与接近开关驱动延后；`app_init` / `app_main`、TIM6 5 ms 节拍、按键扫描、IPS200PRO 驱动与主循环参数菜单（上电必停菜单/串口 stop 自动回菜单，含传感器数据只读页）与内部 Flash 追加日志（32 B 记录 × 512 槽，`g_app_params` 唯一参数表）、增量式 PID 与双PD 模块、USART1 中断环形缓冲收发与 VOFA JustFloat 波形（8 通道 @100 Hz，`stop` 停车命令）、IMU963RA 六轴驱动、四路编码器计数与真实速度换算驱动（MG310P20 GMR 500 线，40818 计数/轮，65 mm 轮，m/s）、电磁四通道采样与横偏解算、TB6612 四路电机驱动已落。
-2. 整机/剩余硬件（主板、TB6612 四路版、调理板等）到货后，按 `docs/软件配置方案.md` 第 6 节整机实测（核心板桌面已完成 USART1 收发、IMU963RA、IPS200PRO INT→PB4、编码器单 FL 接口轮流 4 个；含无线 DAP 串口透传与 VOFA+ 波形），只把最终状态写入文档（不记录历史）。
-3. 驱动开发前先读 `findings.md` 的硬件约束与 `docs/二级项目整体方案规划.md` 第 5、6 节。
-4. 课程任务书相关口径（输出幅值量程、PCB 范围、自绕线圈）待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
-5. 修改 `.uvprojx` 的宏或 include 路径后，重跑 `keil-clangd-setup` 更新 `.clangd` / `compile_flags.txt`。
+1. 实车标定与整定：电机 MG310P20 GMR 500 线 + 65 mm 轮 + 3S + 真实速度 m/s 速度域已写入固件（Flash version=4；速度环/转向增益当前默认 0），按实车标定巡航/弯道速度与 m/s 域 PID/双PD 增益、方向/左右表、线圈极性；装车核对 1 计数/5 ms≈0.0010006 m/s 与 40818 计数/车轮转；装车前核对 GMR 3.3V 电平/PH2.0 线序与 25 mm 支架 3 mm 轴轮毂；速度环参数与转向 `err_limit/out_limit/dead` 不进菜单/Flash，只改 `app_params.c` 默认值。范围约定：屏幕与按键只在非运行态（启动页/参数菜单）使用（运行期关屏、不做仪表盘、不使用按键），圆环/坡道识别、电磁幅值有效性判据、自动停车与接近开关驱动延后。
+2. 整机/剩余硬件（主板、TB6612 四路版、调理板等）到货后，按 `docs/软件配置方案.md` 第 6 节整机实测（核心板桌面已完成 USART1 收发、IMU963RA、IPS200PRO INT→PB4、编码器单 FL 接口轮流 4 个；含无线 DAP 串口透传与 VOFA+ 波形）；方案 A 新板打板后补测 NRF24 收发与 ToF 测距；只把最终状态写入文档（不记录历史）。
+3. 课程任务书口径：PCB 提交范围、自绕线圈、拓展模块选题待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
+4. 修改 `.uvprojx` 的宏或 include 路径后，重跑 `keil-clangd-setup` 更新 `.clangd` / `compile_flags.txt`。
+5. 遥控器固件开发：按 `docs/遥控器方案.md` 在 `main()` 加 `HAL_ADCEx_Calibration_Start(&hadc1)` 与 `HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, 4)`，建 `code/` 模块（OLED、NRF24 PTX + ACK payload 读取、摇杆 ADC、按键扫描、速度上限与急停）；按第 7–11 节组帧并实现车端遥控模式、ToF 遥测（ACK payload）与 `nrf24.c` 驱动扩展（接入 `app`），与车端联调（PB11/PB12 输出速度可选改 High）。
 
 ## 错误表
 
@@ -103,3 +107,4 @@
 | 2026-12-16 | 文档中 47.5 cycles 档位无法设置 | H7 ADC 可选档位无 47.5（G4 档位） | 改 64.5 cycles |
 | 2026-12-16 | TIM1 OC Preload 在 CubeMX 找不到开关 | H7 HAL `TIM_OC_InitTypeDef` 无 OCPreload 字段 | 驱动代码调用 `__HAL_TIM_ENABLE_OCxPRELOAD` |
 | 2026-12-17 | `key.c` 展开 `KEY_GPIO_READ(key_pins[i])` 报 `'key_pin_t' has no member named 'key_pins'` | 宏形参名 `pin` 与结构体成员 `.pin` 同名，实参文本替换了成员名 | 改 `static inline key_gpio_read()` 函数，宏只做转发 |
+| 2026-12-24 | 遥控器工程初版：按键输入浮空、CSN 初始 Low、I2C1 仅 100 kHz、DMA1_Channel1 中断开启 | CubeMX 默认 GPIO_Input 无上下拉、GPIO_Output 初始 Low、I2C 默认 100 kHz、ADC DMA 默认使能中断 | 在 CubeMX 设 12 键与 IRQ 上拉、PB12 初始 High（PB11 保持 Low）、I2C1 Fast 400 kHz、关闭 DMA1_Channel1 中断并重新生成，复查通过 |
