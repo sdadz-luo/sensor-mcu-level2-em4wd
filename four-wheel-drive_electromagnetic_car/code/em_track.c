@@ -14,10 +14,9 @@
 #define EM_TRACK_SAMPLE_COUNT   5U
 #define EM_TRACK_TRIM_DIVISOR   (EM_TRACK_SAMPLE_COUNT - 2U)
 
-/* 幅值有效性判据初值（待实车标定）：总幅值低于下限视为丢线（约 0.025 V/通道）；
-   单通道逼近 16 位满量程（65535）视为调理输出饱和削顶，读数非线性 */
-#define EM_TRACK_SUM_MIN           2000.0f
-#define EM_TRACK_ADC_SAT_THRESHOLD 65000U
+/* 幅值有效性判据取自 g_app_params（app_params.c 的 APP_DEFAULT_EM_* 默认值，
+   不进菜单/Flash，装车后标定）：总幅值低于下限视为丢线；单通道逼近 16 位满量程
+   视为调理输出饱和削顶，读数非线性 */
 
 /* TIM6 中断写、主循环/控制读；16/32 位对齐访问原子 */
 static volatile uint16_t s_raw_adc[EM_TRACK_CH_COUNT];
@@ -158,10 +157,10 @@ void em_track_update(void)
 
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)
     {
-        if (raw[i] >= EM_TRACK_ADC_SAT_THRESHOLD) saturated = true;
+        if (raw[i] >= g_app_params.em_adc_sat_threshold) saturated = true;
     }
     s_signal_valid = true;
-    if ((total < EM_TRACK_SUM_MIN) || saturated)
+    if ((total < g_app_params.em_sum_min) || saturated)
     {
         s_signal_valid = false;
     }

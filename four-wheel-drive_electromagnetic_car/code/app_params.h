@@ -3,18 +3,22 @@
 
 /**
   * @file    app_params.h
-  * @brief   全局参数表（单一事实源）：速度、增益与限幅
+  * @brief   全局参数表（单一事实源）：速度、增益、限幅、定距跟随与元素/电磁判据；
+  *          默认值在 app_params.c 的 APP_DEFAULT_* 宏
   * @author  sdadz-luo
   */
 
 #include <stdbool.h>
+#include <stdint.h>
 
+/* 除菜单可调的两速度与转向 4 增益（可存 Flash）外，其余字段不进菜单/Flash，
+   默认值由 app_params.c 的 APP_DEFAULT_* 宏经 app_params_restore_defaults() 载入 */
 typedef struct
 {
     /* 速度统一为真实速度 m/s（float，计算不舍入）；菜单以 0.01 m/s 步长调节、
        屏幕显示两位小数，两速度可存 Flash */
     float cruise_speed_mps; /* 直道巡航速度（m/s） */
-    float turn_speed_mps;   /* 弯道/直角弯速度（m/s） */
+    float turn_speed_mps;   /* 弯道/直角弯/圆环速度（m/s） */
 
     /* 速度环：增量式 PID，5 ms 周期、按每次调用整定；误差单位 m/s，
        输出限幅直接为 PWM 比较值 ±12750（85%），无独立积分限幅；
@@ -42,6 +46,24 @@ typedef struct
     float hold_kp;            /* 位置环比例：输出速度 m/s ÷ 距离误差 m */
     float hold_kd;            /* 速度阻尼：输出速度 m/s ÷ 实测车体速度 m/s */
     float hold_max_speed_mps; /* 输出速度限幅（m/s，绝对值） */
+
+    /* 电磁幅值有效性判据（em_track，10 ms 采样拍）：不持久化、不进菜单，
+       只改 app_params.c 默认值；阈值待实车标定 */
+    float em_sum_min;              /* 四通道总幅值下限（ADC 计数），低于视为丢线 */
+    uint16_t em_adc_sat_threshold; /* 单通道饱和阈值（ADC 计数），达到视为削顶 */
+
+    /* 赛道元素检测（ctrl，10 ms 控制拍）：不持久化、不进菜单，
+       只改 app_params.c 默认值；阈值/拍数/角度初值待实车标定 */
+    float curve_err_enter;           /* |err| 达到则进普通弯道 */
+    float curve_err_exit;            /* |err| 低于则回直道（迟滞带） */
+    float sharp_turn_err_enter;      /* |err| 达到则进大偏差（直角弯/圆环候选） */
+    float sharp_turn_err_exit;       /* |err| 连续低于则退出大偏差 */
+    uint16_t element_confirm_ticks;  /* 元素切换连续确认拍数（10 ms/拍） */
+    uint16_t roundabout_enter_ticks; /* 大偏差持续拍数达到则升格圆环 */
+    float roundabout_enter_deg;      /* 大偏差段累计转角达到则升格圆环（deg） */
+    float roundabout_exit_deg;       /* 环内累计转角达到且误差回落则出环（deg） */
+    float element_angle_limit_deg;   /* 元素段累计转角限幅（deg） */
+    uint16_t em_invalid_stop_ticks;  /* 电磁连续无效拍数达到则基础目标降 0 */
 } AppParams;
 
 extern AppParams g_app_params;

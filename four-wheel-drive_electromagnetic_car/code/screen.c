@@ -315,7 +315,7 @@ static void screen_sensor_draw_row(uint8_t row, char *buf, size_t size)
                      (unsigned int)raw[EM_CH_2], (unsigned int)raw[EM_CH_3]);
             break;
 
-        case 6U: /* 电磁处理结果：归一化横偏与采样有效标志 */
+        case 6U: /* 电磁处理结果：横偏与有效性标志（采样链路 + 幅值判据，阈值在 app_params.c） */
         {
             unsigned int valid = 0U;
 

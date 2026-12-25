@@ -5,6 +5,7 @@
   * @file    ctrl.h
   * @brief   控制层：四轮增量式速度 PID（5 ms）+ 双PD 转向（10 ms）+ 元素状态机与保护
   *          速度统一为真实速度 m/s（float，内部不舍入）；参数取自 g_app_params
+  *          （默认值定义在 app_params.c 的 APP_DEFAULT_* 宏）
   * @author  sdadz-luo
   */
 
@@ -20,7 +21,7 @@ typedef enum
 } TrackElement;
 
 /* 诊断快照：控制中断写、主循环 ctrl_get_debug 临界区拷贝。
-   目标/实测/差速单位均为真实速度 m/s（计算不舍入，VOFA 按 float 原值传输；
+   目标/实测/差速单位均为真实速度 m/s（计算不舍入；
    测量侧速为同侧两轮平均） */
 typedef struct
 {
@@ -45,9 +46,11 @@ void ctrl_init(void);
 void ctrl_speed_update(void);
 
 /* 10 ms 调用（仅循迹模式 APP_MODE_TRACK）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
-   读电磁横偏与陀螺 z 轴，更新元素状态机（直道/普通弯道/直角弯/圆环，阈值待实车标定），
+   读电磁横偏与陀螺 z 轴，更新元素状态机（直道/普通弯道/直角弯/圆环；阈值/拍数/角度
+   取自 g_app_params，默认值在 app_params.c、待实车标定），
    双PD 解算差速 Δv（m/s，不舍入）；电磁有效性=采样链路完整+幅值判据（em_track_is_valid），
-   持续无效 100 ms 后降速至 0；IMU 异常按角速度 0 继续 */
+   持续无效 g_app_params.em_invalid_stop_ticks 拍（默认 10 拍 = 100 ms）后降速至 0；
+   IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
 
 /* 外部目标模式（遥控/定距跟随）：设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。
@@ -58,7 +61,7 @@ void ctrl_set_external_target(float left_mps, float right_mps);
    斜坡步进后送入四轮增量式速度 PID（与循迹共用同一组 PID 与输出限幅） */
 void ctrl_speed_update_external(void);
 
-/* 拷贝 8 字段诊断快照（内部短临界区，保证来自同一控制拍） */
+/* 拷贝诊断快照（内部短临界区，保证来自同一控制拍） */
 void ctrl_get_debug(CtrlDebug *out);
 
 #endif /* CTRL_H */

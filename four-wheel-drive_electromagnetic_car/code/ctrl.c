@@ -28,24 +28,16 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
 #define CTRL_RUN_ACCEL_MPS2    2.05f /* 运行中元素切换/恢复加速 */
 #define CTRL_DECEL_ACCEL_MPS2  5.14f /* 减速统一用该档 */
 
-/* ---- 赛道元素检测（10 ms 拍；阈值/拍数/角度初值均待实车标定）----
-   直道 ⇄ 普通弯道按 |err| 迟滞分级；|err| 大偏差进入 TRACK_SHARP_TURN（直角弯与圆环
-   共用的大偏差候选）：持续短/累计转角小后回落 = 直角弯通过，大偏差持续够久或陀螺累计
-   转角达标 = 升格 TRACK_ROUNDABOUT；圆环内累计转角接近一圈且误差回落 = 出环 */
-#define CTRL_CURVE_ERR_ENTER      0.15f /* |err| 达到则进普通弯道 */
-#define CTRL_CURVE_ERR_EXIT       0.10f /* |err| 低于则回直道（迟滞带防抖） */
-#define CTRL_SHARP_ERR_ENTER      0.65f /* |err| 达到则进大偏差（直角弯/圆环候选） */
-#define CTRL_SHARP_ERR_EXIT       0.45f /* |err| 连续低于则退出大偏差 */
-#define CTRL_ELEMENT_CONFIRM_TICKS 5U   /* 连续确认 5 拍 = 50 ms */
-#define CTRL_ROUNDABOUT_ENTER_TICKS 120U  /* 大偏差持续 120 拍 = 1.2 s → 判圆环 */
-#define CTRL_ROUNDABOUT_ENTER_DEG   150.0f /* 大偏差段陀螺累计转角达到 → 判圆环 */
-#define CTRL_ROUNDABOUT_EXIT_DEG    330.0f /* 环内累计转角接近一圈且误差回落 → 出环 */
-#define CTRL_ELEMENT_ANGLE_LIMIT_DEG 450.0f /* 累计转角限幅，防丢线空转/积分漂移 */
-#define CTRL_STEER_TICK_S          0.01f /* 转向/元素环周期 10 ms，用于转角积分 */
+/* ---- 赛道元素检测（10 ms 拍）----
+   阈值/拍数/角度取自 g_app_params（app_params.c 的 APP_DEFAULT_* 默认值，不进菜单/Flash），
+   装车后按实测标定。直道 ⇄ 普通弯道按 |err| 迟滞分级；|err| 大偏差进入
+   TRACK_SHARP_TURN（直角弯与圆环共用的大偏差候选）：持续短/累计转角小后回落 =
+   直角弯通过，大偏差持续够久或陀螺累计转角达标 = 升格 TRACK_ROUNDABOUT；
+   圆环内累计转角接近一圈且误差回落 = 出环 */
+#define CTRL_STEER_TICK_S 0.01f /* 转向/元素环周期 10 ms，用于转角积分 */
 
-/* ---- 电磁失效与陀螺轴 ---- */
-#define CTRL_EM_INVALID_STOP_TICKS 10U /* 连续无效 10 拍（100 ms）→ 基础目标 0 */
-#define CTRL_GYRO_Z_AXIS           2U  /* 陀螺输出数组下标（z 轴，装车标定） */
+/* ---- 陀螺轴 ---- */
+#define CTRL_GYRO_Z_AXIS 2U /* 陀螺输出数组下标（z 轴，装车标定） */
 
 /* 外部目标硬限幅（遥控/定距跟随）：±1.80 m/s（1800 mm/s） */
 #define CTRL_EXTERNAL_MAX_MPS 1.80f
@@ -71,12 +63,12 @@ static bool s_launching;       /* 起步阶段：到速前用起步档 */
 static bool s_ext_launching;   /* 外部目标模式起步阶段 */
 
 static volatile TrackElement s_element; /* 当前元素（主循环可读） */
-static uint8_t s_element_enter_cnt;     /* 进入目标元素/大偏差的连续确认计数 */
-static uint8_t s_element_exit_cnt;      /* 退出当前元素的连续确认计数 */
-static uint8_t s_sharp_ticks;           /* 大偏差（直角弯/圆环候选）持续拍数 */
+static uint16_t s_element_enter_cnt;    /* 进入目标元素/大偏差的连续确认计数 */
+static uint16_t s_element_exit_cnt;     /* 退出当前元素的连续确认计数 */
+static uint16_t s_sharp_ticks;          /* 大偏差（直角弯/圆环候选）持续拍数 */
 static float s_element_angle_deg;       /* 元素段陀螺 z 轴累计转角（deg，有符号） */
 static float s_turn_dir;                /* 进入大偏差时 err 的符号（+1/-1） */
-static uint8_t s_em_invalid_cnt;
+static uint16_t s_em_invalid_cnt; /* 电磁连续无效拍数 */
 static bool s_fail_safe; /* 电磁持续失效降速（基础目标 0） */
 
 /* 按物理加速度步进基础速度：上升按起步/运行加速档，下降用减速档，到位钳住不超调 */
@@ -297,20 +289,20 @@ static void ctrl_element_begin_transient(float err)
 static void ctrl_element_accumulate_angle(float gyro_z_dps)
 {
     s_element_angle_deg += gyro_z_dps * CTRL_STEER_TICK_S;
-    if (s_element_angle_deg > CTRL_ELEMENT_ANGLE_LIMIT_DEG)
+    if (s_element_angle_deg > g_app_params.element_angle_limit_deg)
     {
-        s_element_angle_deg = CTRL_ELEMENT_ANGLE_LIMIT_DEG;
+        s_element_angle_deg = g_app_params.element_angle_limit_deg;
     }
-    else if (s_element_angle_deg < -CTRL_ELEMENT_ANGLE_LIMIT_DEG)
+    else if (s_element_angle_deg < -g_app_params.element_angle_limit_deg)
     {
-        s_element_angle_deg = -CTRL_ELEMENT_ANGLE_LIMIT_DEG;
+        s_element_angle_deg = -g_app_params.element_angle_limit_deg;
     }
 }
 
 /* 大偏差退出后按当前误差回直道或普通弯道，并清候选状态 */
 static void ctrl_element_finish_transient(TrackElement *next, float abs_err)
 {
-    if (abs_err <= CTRL_CURVE_ERR_EXIT)
+    if (abs_err <= g_app_params.curve_err_exit)
     {
         *next = TRACK_STRAIGHT;
     }
@@ -335,10 +327,10 @@ static void ctrl_update_element(float err, float gyro_z_dps)
     {
         case TRACK_STRAIGHT:
             s_element_exit_cnt = 0U;
-            if (abs_err >= CTRL_CURVE_ERR_ENTER)
+            if (abs_err >= g_app_params.curve_err_enter)
             {
                 s_element_enter_cnt++;
-                if (s_element_enter_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                if (s_element_enter_cnt >= g_app_params.element_confirm_ticks)
                 {
                     next = TRACK_CURVE;
                     s_element_enter_cnt = 0U;
@@ -351,10 +343,10 @@ static void ctrl_update_element(float err, float gyro_z_dps)
             break;
 
         case TRACK_CURVE:
-            if (abs_err >= CTRL_SHARP_ERR_ENTER)
+            if (abs_err >= g_app_params.sharp_turn_err_enter)
             {
                 s_element_enter_cnt++;
-                if (s_element_enter_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                if (s_element_enter_cnt >= g_app_params.element_confirm_ticks)
                 {
                     next = TRACK_SHARP_TURN;
                     s_element_enter_cnt = 0U;
@@ -364,10 +356,10 @@ static void ctrl_update_element(float err, float gyro_z_dps)
             else
             {
                 s_element_enter_cnt = 0U;
-                if (abs_err <= CTRL_CURVE_ERR_EXIT)
+                if (abs_err <= g_app_params.curve_err_exit)
                 {
                     s_element_exit_cnt++;
-                    if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                    if (s_element_exit_cnt >= g_app_params.element_confirm_ticks)
                     {
                         next = TRACK_STRAIGHT;
                         s_element_exit_cnt = 0U;
@@ -383,9 +375,9 @@ static void ctrl_update_element(float err, float gyro_z_dps)
         case TRACK_SHARP_TURN:
             s_element_enter_cnt = 0U;
             ctrl_element_accumulate_angle(gyro_z_dps);
-            if (s_sharp_ticks < 0xFFU) s_sharp_ticks++;
+            if (s_sharp_ticks < 0xFFFFU) s_sharp_ticks++;
 
-            if (((err * s_turn_dir) < 0.0f) && (abs_err >= CTRL_CURVE_ERR_ENTER))
+            if (((err * s_turn_dir) < 0.0f) && (abs_err >= g_app_params.curve_err_enter))
             {
                 /* 偏差方向翻转：不是同向长弯/圆环，回普通弯道重新判 */
                 next = TRACK_CURVE;
@@ -393,10 +385,10 @@ static void ctrl_update_element(float err, float gyro_z_dps)
                 s_element_angle_deg = 0.0f;
                 s_element_exit_cnt = 0U;
             }
-            else if (abs_err <= CTRL_SHARP_ERR_EXIT)
+            else if (abs_err <= g_app_params.sharp_turn_err_exit)
             {
                 s_element_exit_cnt++;
-                if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                if (s_element_exit_cnt >= g_app_params.element_confirm_ticks)
                 {
                     /* 短时大偏差回落 = 直角弯通过；按当前误差回直道/弯道 */
                     ctrl_element_finish_transient(&next, abs_err);
@@ -405,8 +397,8 @@ static void ctrl_update_element(float err, float gyro_z_dps)
             else
             {
                 s_element_exit_cnt = 0U;
-                if ((s_sharp_ticks >= CTRL_ROUNDABOUT_ENTER_TICKS) ||
-                    (pid_abs(s_element_angle_deg) >= CTRL_ROUNDABOUT_ENTER_DEG))
+                if ((s_sharp_ticks >= g_app_params.roundabout_enter_ticks) ||
+                    (pid_abs(s_element_angle_deg) >= g_app_params.roundabout_enter_deg))
                 {
                     next = TRACK_ROUNDABOUT;
                 }
@@ -415,11 +407,11 @@ static void ctrl_update_element(float err, float gyro_z_dps)
 
         case TRACK_ROUNDABOUT:
             ctrl_element_accumulate_angle(gyro_z_dps);
-            if ((pid_abs(s_element_angle_deg) >= CTRL_ROUNDABOUT_EXIT_DEG) &&
-                (abs_err <= CTRL_CURVE_ERR_EXIT))
+            if ((pid_abs(s_element_angle_deg) >= g_app_params.roundabout_exit_deg) &&
+                (abs_err <= g_app_params.curve_err_exit))
             {
                 s_element_exit_cnt++;
-                if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                if (s_element_exit_cnt >= g_app_params.element_confirm_ticks)
                 {
                     next = TRACK_STRAIGHT;
                     s_sharp_ticks = 0U;
@@ -565,10 +557,10 @@ void ctrl_steer_update(void)
         /* 横偏不可信：差速清零并复位双PD（避免恢复瞬间微分冲击），不把 0 当正常居中 */
         s_steer_diff_mps = 0.0f;
         pid_dual_reset(&s_steer_pid);
-        if (s_em_invalid_cnt < CTRL_EM_INVALID_STOP_TICKS)
+        if (s_em_invalid_cnt < g_app_params.em_invalid_stop_ticks)
         {
             s_em_invalid_cnt++;
-            if (s_em_invalid_cnt >= CTRL_EM_INVALID_STOP_TICKS)
+            if (s_em_invalid_cnt >= g_app_params.em_invalid_stop_ticks)
             {
                 s_fail_safe = true;
                 ctrl_apply_element_speed();

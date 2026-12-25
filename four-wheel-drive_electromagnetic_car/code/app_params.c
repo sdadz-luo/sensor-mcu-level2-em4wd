@@ -1,15 +1,16 @@
 /**
   * @file    app_params.c
-  * @brief   参数默认值与内部 Flash 追加日志加载/保存（仅 6 个持久化参数）
+  * @brief   全部可调参数默认值与内部 Flash 追加日志加载/保存（仅 6 个持久化参数）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* ---- 默认参数：速度单位 m/s（菜单 0.01 m/s 步进、显示两位小数）；
-        速度环参数与转向 err_limit/out_limit/dead 不进菜单/Flash，在此修改后编译 ---- */
+/* ---- 默认参数：除菜单可调的两速度与转向 4 增益外，其余参数不进菜单/Flash；
+        统一在本文件 APP_DEFAULT_* 宏修改后重新编译（app_params_restore_defaults() 写入 g_app_params）；
+        速度单位 m/s（菜单 0.01 m/s 步进、显示两位小数） ---- */
 #define APP_DEFAULT_CRUISE_SPEED_MPS 0.0f /* 直道巡航（m/s） */
-#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯（m/s） */
+#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯/圆环（m/s） */
 
 /* 速度环参数不保存、不在菜单中调整（只改此处默认值） */
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
@@ -23,7 +24,7 @@
 #define APP_DEFAULT_STEER_KD         0.0f  /* 转向环误差微分 */
 #define APP_DEFAULT_STEER_KD2        0.0f  /* 转向环测量值微分（陀螺仪角速度） */
 #define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅：横偏天然在 [-1,1]，取 1.0 即不额外截断 */
-#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（m/s，对称） */
+#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 差速限幅 Δv（m/s，对称），0 表示不限 */
 #define APP_DEFAULT_STEER_DEAD       0.00f /* 死区，0 表示不启用 */
 
 /* 定距跟随（ToF 位置环演示）参数：不进菜单/Flash，只改此处默认值；量值待实车整定 */
@@ -32,6 +33,25 @@
 #define APP_DEFAULT_HOLD_KP            1.0f   /* 位置比例：误差 0.1 m → 0.1 m/s */
 #define APP_DEFAULT_HOLD_KD            0.2f   /* 速度阻尼：抑制接近目标时的超调 */
 #define APP_DEFAULT_HOLD_MAX_SPEED_MPS 0.30f  /* 演示低速限幅 ±0.30 m/s */
+
+/* 电磁幅值有效性判据（em_track）：不进菜单/Flash，只改此处默认值；
+   总幅值下限 2000（四通道合计，约平均 0.025 V/通道），饱和阈值对应 16 位 ADC 满量程 65535；
+   装车后按实测标定 */
+#define APP_DEFAULT_EM_SUM_MIN             2000.0f /* 四通道总幅值下限（ADC 计数） */
+#define APP_DEFAULT_EM_ADC_SAT_THRESHOLD   65000U  /* 单通道饱和阈值（ADC 计数） */
+
+/* 赛道元素检测（ctrl）：不进菜单/Flash，只改此处默认值；
+   阈值/拍数/角度初值，装车后按实测 err、陀螺转角与 VOFA 波形标定 */
+#define APP_DEFAULT_CURVE_ERR_ENTER        0.15f  /* |err| 达到则进普通弯道 */
+#define APP_DEFAULT_CURVE_ERR_EXIT         0.10f  /* |err| 低于则回直道（迟滞带） */
+#define APP_DEFAULT_SHARP_TURN_ERR_ENTER   0.65f  /* |err| 达到则进大偏差（直角弯/圆环候选） */
+#define APP_DEFAULT_SHARP_TURN_ERR_EXIT    0.45f  /* |err| 连续低于则退出大偏差 */
+#define APP_DEFAULT_ELEMENT_CONFIRM_TICKS  5U     /* 连续确认 5 拍 = 50 ms */
+#define APP_DEFAULT_ROUNDABOUT_ENTER_TICKS 120U   /* 大偏差持续 120 拍 = 1.2 s → 判圆环 */
+#define APP_DEFAULT_ROUNDABOUT_ENTER_DEG   150.0f /* 大偏差段累计转角达到 → 判圆环 */
+#define APP_DEFAULT_ROUNDABOUT_EXIT_DEG    330.0f /* 环内累计转角接近一圈且误差回落 → 出环 */
+#define APP_DEFAULT_ELEMENT_ANGLE_LIMIT_DEG 450.0f /* 累计转角限幅，防丢线空转/积分漂移 */
+#define APP_DEFAULT_EM_INVALID_STOP_TICKS  10U    /* 电磁连续无效 10 拍 = 100 ms → 基础目标 0 */
 
 /* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
         用末尾 16 KB（16 KB=512×32 B，不链接进固件）做只追加日志，初始全 0xFF ---- */
@@ -224,6 +244,20 @@ void app_params_restore_defaults(void)
     g_app_params.hold_kp = APP_DEFAULT_HOLD_KP;
     g_app_params.hold_kd = APP_DEFAULT_HOLD_KD;
     g_app_params.hold_max_speed_mps = APP_DEFAULT_HOLD_MAX_SPEED_MPS;
+
+    g_app_params.em_sum_min = APP_DEFAULT_EM_SUM_MIN;
+    g_app_params.em_adc_sat_threshold = APP_DEFAULT_EM_ADC_SAT_THRESHOLD;
+
+    g_app_params.curve_err_enter = APP_DEFAULT_CURVE_ERR_ENTER;
+    g_app_params.curve_err_exit = APP_DEFAULT_CURVE_ERR_EXIT;
+    g_app_params.sharp_turn_err_enter = APP_DEFAULT_SHARP_TURN_ERR_ENTER;
+    g_app_params.sharp_turn_err_exit = APP_DEFAULT_SHARP_TURN_ERR_EXIT;
+    g_app_params.element_confirm_ticks = APP_DEFAULT_ELEMENT_CONFIRM_TICKS;
+    g_app_params.roundabout_enter_ticks = APP_DEFAULT_ROUNDABOUT_ENTER_TICKS;
+    g_app_params.roundabout_enter_deg = APP_DEFAULT_ROUNDABOUT_ENTER_DEG;
+    g_app_params.roundabout_exit_deg = APP_DEFAULT_ROUNDABOUT_EXIT_DEG;
+    g_app_params.element_angle_limit_deg = APP_DEFAULT_ELEMENT_ANGLE_LIMIT_DEG;
+    g_app_params.em_invalid_stop_ticks = APP_DEFAULT_EM_INVALID_STOP_TICKS;
 }
 
 void app_params_init(void)

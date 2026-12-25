@@ -36,7 +36,7 @@ typedef struct
     float sum;                       /* 四通道总幅值（raw 计数之和） */
     float inner_ratio;               /* 内圈占比 norm[左内]+norm[右内]，∈[0,1] */
     float error;                     /* 横偏 (A−B)/(A+B)，A=CH0+CH1、B=CH2+CH3，∈[-1,1] */
-    bool signal_valid;               /* 幅值判据：sum 不低于下限且无通道饱和（阈值待实车标定） */
+    bool signal_valid;               /* 幅值判据：sum 不低于下限且无通道饱和（阈值取 g_app_params.em_sum_min / em_adc_sat_threshold，默认值在 app_params.c、待实车标定） */
 } EmTrackFeatures;
 
 /* 初始化：ADC 硬件校准并使能（失败进 Error_Handler） */
@@ -53,8 +53,8 @@ bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
    无有效采样、幅值判据无效或总幅值 0 返回 0 */
 float em_track_get_error(void);
 
-/* 最近一拍是否可信：采样链路完整且幅值判据有效（低幅值丢线/饱和削顶判无效；
-   失效时横偏为 0，控制层据此降级） */
+/* 最近一拍是否可信：采样链路完整且幅值判据有效（阈值取自 g_app_params，默认值在 app_params.c；
+   低幅值丢线/饱和削顶判无效，失效时横偏为 0，控制层据此降级） */
 bool em_track_is_valid(void);
 
 /* 拷贝最近一拍的特征快照（主循环调用，内部短临界区）；采样链路无完整数据返回 false */
