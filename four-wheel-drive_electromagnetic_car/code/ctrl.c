@@ -37,6 +37,9 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
 #define CTRL_EM_INVALID_STOP_TICKS 10U /* 连续无效 10 拍（100 ms）→ 基础目标 0 */
 #define CTRL_GYRO_Z_AXIS           2U  /* 陀螺输出数组下标（z 轴，装车标定） */
 
+/* 外部目标硬限幅（遥控/定距跟随）：±1.80 m/s（1800 mm/s） */
+#define CTRL_EXTERNAL_MAX_MPS 1.80f
+
 /* 仅 TIM6 控制中断在运行态读写；菜单/停车态中断跳过本模块并输出 PWM 0 */
 static CtrlDebug s_ctrl_debug; /* 主循环经 ctrl_get_debug 临界区拷贝 */
 static pid_inc_t s_speed_pid[CTRL_WHEEL_COUNT];
@@ -51,8 +54,11 @@ typedef struct
 
 static CtrlBaseSpeed s_base_left;
 static CtrlBaseSpeed s_base_right;
+static CtrlBaseSpeed s_ext_left;   /* 外部目标模式（遥控/定距跟随）左右侧基础速度 */
+static CtrlBaseSpeed s_ext_right;
 static float s_steer_diff_mps; /* 转向差速 Δv（m/s） */
 static bool s_launching;       /* 起步阶段：到速前用起步档 */
+static bool s_ext_launching;   /* 外部目标模式起步阶段 */
 
 static volatile TrackElement s_element; /* 当前元素（主循环可读） */
 static uint8_t s_turn_enter_cnt;
@@ -86,7 +92,7 @@ static void ctrl_step_base(CtrlBaseSpeed *base, bool launching)
     }
 }
 
-/* 写基础目标（仅在控制中断上下文或 g_app_running=false 的非运行态调用） */
+/* 写基础目标（仅在控制中断上下文或 APP_MODE_IDLE 的非运行态调用） */
 static void ctrl_set_base_goal(float left_mps, float right_mps)
 {
     s_base_left.goal_mps = left_mps;
@@ -126,6 +132,11 @@ static void ctrl_reset_runtime(void)
     s_base_left.goal_mps = 0.0f;
     s_base_right.now_mps = 0.0f;
     s_base_right.goal_mps = 0.0f;
+    s_ext_left.now_mps = 0.0f;
+    s_ext_left.goal_mps = 0.0f;
+    s_ext_right.now_mps = 0.0f;
+    s_ext_right.goal_mps = 0.0f;
+    s_ext_launching = true;
     s_steer_diff_mps = 0.0f;
     s_turn_enter_cnt = 0U;
     s_turn_exit_cnt = 0U;
@@ -174,6 +185,79 @@ static void ctrl_update_measured_speed_debug(void)
     {
         s_ctrl_debug.right_speed_mps = 0.0f;
     }
+}
+
+/* 按左右侧目标速度驱动四轮增量式 PID 并更新诊断快照（循迹/外部目标共用） */
+static void ctrl_drive_wheels(float left_target_mps, float right_target_mps)
+{
+    uint8_t i;
+
+    for (i = 0U; i < CTRL_WHEEL_COUNT; i++)
+    {
+        float target_mps;
+        float feedback_mps = encoder_get_speed_mps((EncoderId)i);
+        int32_t pwm;
+
+        if (s_wheel_side[i] == CTRL_SIDE_LEFT)
+        {
+            target_mps = left_target_mps;
+        }
+        else
+        {
+            target_mps = right_target_mps;
+        }
+        pwm = (int32_t)pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
+        motor_set_pwm((MotorId)i, pwm);
+    }
+
+    s_ctrl_debug.left_target_mps = left_target_mps;
+    s_ctrl_debug.right_target_mps = right_target_mps;
+    ctrl_update_measured_speed_debug();
+}
+
+/* 外部目标（遥控/定距跟随）基础速度步进：支持负目标（倒退）——
+   沿当前运动方向继续加速用起步/运行加速档，减速、过零换向用减速档 */
+static void ctrl_step_external(CtrlBaseSpeed *base, bool launching)
+{
+    float diff = base->goal_mps - base->now_mps;
+    float step;
+
+    if (diff == 0.0f) return;
+
+    if ((base->now_mps == 0.0f) || ((base->now_mps > 0.0f) == (diff > 0.0f)))
+    {
+        if (launching)
+        {
+            step = CTRL_START_ACCEL_MPS2 * CTRL_SPEED_TICK_S;
+        }
+        else
+        {
+            step = CTRL_RUN_ACCEL_MPS2 * CTRL_SPEED_TICK_S;
+        }
+    }
+    else
+    {
+        step = CTRL_DECEL_ACCEL_MPS2 * CTRL_SPEED_TICK_S;
+    }
+
+    if (diff > 0.0f)
+    {
+        base->now_mps += step;
+        if (base->now_mps > base->goal_mps) base->now_mps = base->goal_mps;
+    }
+    else
+    {
+        base->now_mps -= step;
+        if (base->now_mps < base->goal_mps) base->now_mps = base->goal_mps;
+    }
+}
+
+/* 按对称限幅限制速度（m/s） */
+static float ctrl_clamp_mps(float value, float limit)
+{
+    if (value > limit) return limit;
+    if (value < -limit) return -limit;
+    return value;
 }
 
 /* 元素状态机（10 ms 拍）：直道↔直角弯，连续确认 + 迟滞；
@@ -258,7 +342,6 @@ void ctrl_init(void)
 
 void ctrl_speed_update(void)
 {
-    uint8_t i;
     bool launching = s_launching;
     float left_target_mps;
     float right_target_mps;
@@ -279,27 +362,41 @@ void ctrl_speed_update(void)
     left_target_mps = s_base_left.now_mps - s_steer_diff_mps;
     right_target_mps = s_base_right.now_mps + s_steer_diff_mps;
 
-    for (i = 0U; i < CTRL_WHEEL_COUNT; i++)
-    {
-        float target_mps;
-        float feedback_mps = encoder_get_speed_mps((EncoderId)i);
-        int32_t pwm;
+    ctrl_drive_wheels(left_target_mps, right_target_mps);
+}
 
-        if (s_wheel_side[i] == CTRL_SIDE_LEFT)
-        {
-            target_mps = left_target_mps;
-        }
-        else
-        {
-            target_mps = right_target_mps;
-        }
-        pwm = (int32_t)pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
-        motor_set_pwm((MotorId)i, pwm);
+void ctrl_set_external_target(float left_mps, float right_mps)
+{
+    uint32_t primask;
+
+    left_mps = ctrl_clamp_mps(left_mps, CTRL_EXTERNAL_MAX_MPS);
+    right_mps = ctrl_clamp_mps(right_mps, CTRL_EXTERNAL_MAX_MPS);
+
+    /* 与 TIM6 中断的 ctrl_speed_update_external 共享目标，短临界区保证成对更新 */
+    primask = __get_PRIMASK();
+    __disable_irq();
+    s_ext_left.goal_mps = left_mps;
+    s_ext_right.goal_mps = right_mps;
+    __set_PRIMASK(primask);
+}
+
+void ctrl_speed_update_external(void)
+{
+    bool launching = s_ext_launching;
+
+    ctrl_step_external(&s_ext_left, launching);
+    ctrl_step_external(&s_ext_right, launching);
+
+    /* 起步阶段结束条件：存在非零目标且两侧基础速度都到达目标 */
+    if (s_ext_launching &&
+        ((s_ext_left.goal_mps != 0.0f) || (s_ext_right.goal_mps != 0.0f)) &&
+        (s_ext_left.now_mps == s_ext_left.goal_mps) &&
+        (s_ext_right.now_mps == s_ext_right.goal_mps))
+    {
+        s_ext_launching = false;
     }
 
-    s_ctrl_debug.left_target_mps = left_target_mps;
-    s_ctrl_debug.right_target_mps = right_target_mps;
-    ctrl_update_measured_speed_debug();
+    ctrl_drive_wheels(s_ext_left.now_mps, s_ext_right.now_mps);
 }
 
 void ctrl_steer_update(void)

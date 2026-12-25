@@ -39,6 +39,8 @@
 #include "nrf24.h"      // IWYU pragma: export
 #include "vl53l3cx.h"   /* ST VL53L3CX ULD/BSP 接口（tof.c 使用） */ // IWYU pragma: export
 #include "tof.h"        // IWYU pragma: export
+#include "tof_hold.h"   /* 定距跟随位置环计算（tof 位置环演示） */ // IWYU pragma: export
+#include "proto.h"      /* 无线 32 字节帧编解码（遥控器 <-> 车端） */ // IWYU pragma: export
 #include "key.h"        // IWYU pragma: export
 #include "screen.h"     // IWYU pragma: export
 #include "ctrl.h"       // IWYU pragma: export

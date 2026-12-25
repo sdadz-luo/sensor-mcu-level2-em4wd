@@ -1,7 +1,7 @@
 /**
   * @file    screen.c
-  * @brief   屏幕（仅非运行态使用）：IPS200PRO 启动页 + 阻塞式参数菜单（速度/转向增益/传感器数据/Flash 保存）；
-  *          运行期关屏且不使用按键（不做运行期仪表盘）
+  * @brief   屏幕：IPS200PRO 启动页 + 阻塞式参数菜单（开始运行/模式选择/速度/转向增益/传感器数据/Flash 保存）
+  *          + 演示模式运行页（遥控/定距跟随）；循迹运行期关屏且不使用按键
   * @author  sdadz-luo
   */
 
@@ -37,7 +37,8 @@
 /* 菜单当前页面 */
 typedef enum
 {
-    SCREEN_MENU_PAGE_MAIN = 0, /* 主菜单：开始运行 / 速度参数 / 转向环参数 / 传感器数据 / 系统 */
+    SCREEN_MENU_PAGE_MAIN = 0, /* 主菜单：开始运行 / 模式选择 / 速度参数 / 转向环参数 / 传感器数据 / 系统 */
+    SCREEN_MENU_PAGE_MODE,     /* 模式选择子页：遥控模式 / 定距跟随 / 返回 */
     SCREEN_MENU_PAGE_SPEED,    /* 速度参数页：直道速度 / 弯道速度 */
     SCREEN_MENU_PAGE_STEER,    /* 转向环参数页：KP / KP2 / KD / KD2 */
     SCREEN_MENU_PAGE_SENSOR,   /* 传感器数据页：编码器与电磁原始/处理值（只读） */
@@ -66,9 +67,12 @@ static uint8_t screen_menu_cursor;         /* 当前选中行号 */
 static bool screen_menu_edit;              /* true 表示处于参数编辑态（上/下调整、左退出） */
 static bool screen_menu_dirty;             /* 需要重绘菜单：状态变化后置位，绘制后清零 */
 static char screen_menu_status[SCREEN_MENU_STATUS_SIZE]; /* 系统页状态提示（保存/恢复结果） */
+static AppMode screen_menu_choice;         /* 菜单退出时返回的选定运行模式 */
+static uint16_t screen_run_page = 0U;      /* 演示模式运行页 ID（首次进入遥控/定距跟随时创建） */
+static uint16_t screen_run_labels[SCREEN_RUN_LINE_COUNT]; /* 演示模式运行页 5 行标签 */
 
 /* 屏幕是发车必需外设：菜单期间任一发送/创建失败直接进 Error_Handler
-   （此时 g_app_running=false，TIM6 已使 PWM=0） */
+   （此时 g_app_mode=APP_MODE_IDLE，TIM6 已使 PWM=0） */
 static void screen_check_ok(bool ok)
 {
     if (!ok) Error_Handler();
@@ -133,7 +137,8 @@ static uint8_t screen_menu_item_count(void)
 {
     switch (screen_menu_current)
     {
-        case SCREEN_MENU_PAGE_MAIN: return 5U;   /* 开始运行/速度参数/转向环参数/传感器数据/系统 */
+        case SCREEN_MENU_PAGE_MAIN: return 6U;   /* 开始运行/模式选择/速度参数/转向环参数/传感器数据/系统 */
+        case SCREEN_MENU_PAGE_MODE: return 3U;   /* 遥控模式/定距跟随/返回 */
         case SCREEN_MENU_PAGE_SPEED: return 3U;  /* 直道速度/弯道速度/返回 */
         case SCREEN_MENU_PAGE_STEER: return 5U;  /* KP/KP2/KD/KD2/返回 */
         case SCREEN_MENU_PAGE_SENSOR: return 0U; /* 只读页：左键返回，不使用光标 */
@@ -357,10 +362,18 @@ static void screen_menu_draw_row(uint8_t row, char *buf, size_t size)
     {
         case SCREEN_MENU_PAGE_MAIN:
             if (row == 0U) snprintf(buf, size, "%s开始运行", prefix);
-            else if (row == 1U) snprintf(buf, size, "%s速度参数", prefix);
-            else if (row == 2U) snprintf(buf, size, "%s转向环参数", prefix);
-            else if (row == 3U) snprintf(buf, size, "%s传感器数据", prefix);
-            else if (row == 4U) snprintf(buf, size, "%s系统/保存", prefix);
+            else if (row == 1U) snprintf(buf, size, "%s模式选择", prefix);
+            else if (row == 2U) snprintf(buf, size, "%s速度参数", prefix);
+            else if (row == 3U) snprintf(buf, size, "%s转向环参数", prefix);
+            else if (row == 4U) snprintf(buf, size, "%s传感器数据", prefix);
+            else if (row == 5U) snprintf(buf, size, "%s系统/保存", prefix);
+            else buf[0] = '\0';
+            break;
+
+        case SCREEN_MENU_PAGE_MODE:
+            if (row == 0U) snprintf(buf, size, "%s遥控模式", prefix);
+            else if (row == 1U) snprintf(buf, size, "%s定距跟随", prefix);
+            else if (row == 2U) snprintf(buf, size, "%s返回", prefix);
             else buf[0] = '\0';
             break;
 
@@ -451,7 +464,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
     /* 传感器数据页只读：左键返回主菜单，其余按键无效 */
     if (screen_menu_current == SCREEN_MENU_PAGE_SENSOR)
     {
-        if (key_id == SCREEN_KEY_LEFT) screen_menu_back_to_main(3U);
+        if (key_id == SCREEN_KEY_LEFT) screen_menu_back_to_main(4U);
         return false;
     }
 
@@ -497,18 +510,24 @@ static bool screen_menu_handle_key(uint8_t key_id)
     }
     else if (key_id == SCREEN_KEY_LEFT)
     {
-        if (screen_menu_current == SCREEN_MENU_PAGE_SPEED) screen_menu_back_to_main(1U);
-        else if (screen_menu_current == SCREEN_MENU_PAGE_STEER) screen_menu_back_to_main(2U);
-        else if (screen_menu_current == SCREEN_MENU_PAGE_SYSTEM) screen_menu_back_to_main(4U);
+        if (screen_menu_current == SCREEN_MENU_PAGE_MODE) screen_menu_back_to_main(1U);
+        else if (screen_menu_current == SCREEN_MENU_PAGE_SPEED) screen_menu_back_to_main(2U);
+        else if (screen_menu_current == SCREEN_MENU_PAGE_STEER) screen_menu_back_to_main(3U);
+        else if (screen_menu_current == SCREEN_MENU_PAGE_SYSTEM) screen_menu_back_to_main(5U);
     }
     else if (key_id == SCREEN_KEY_RIGHT)
     {
         if (screen_menu_current == SCREEN_MENU_PAGE_MAIN)
         {
-            if (screen_menu_cursor == 0U) return true; /* 开始运行：退出菜单 */
-            if (screen_menu_cursor == 1U) screen_menu_current = SCREEN_MENU_PAGE_SPEED;
-            else if (screen_menu_cursor == 2U) screen_menu_current = SCREEN_MENU_PAGE_STEER;
-            else if (screen_menu_cursor == 3U)
+            if (screen_menu_cursor == 0U)
+            {
+                screen_menu_choice = APP_MODE_TRACK; /* 开始运行：唯一进入循迹的入口 */
+                return true;
+            }
+            else if (screen_menu_cursor == 1U) screen_menu_current = SCREEN_MENU_PAGE_MODE;
+            else if (screen_menu_cursor == 2U) screen_menu_current = SCREEN_MENU_PAGE_SPEED;
+            else if (screen_menu_cursor == 3U) screen_menu_current = SCREEN_MENU_PAGE_STEER;
+            else if (screen_menu_cursor == 4U)
             {
                 screen_menu_current = SCREEN_MENU_PAGE_SENSOR;
                 screen_check_ok(ips200pro_page_switch(screen_sensor_page, PAGE_ANIM_OFF));
@@ -518,9 +537,26 @@ static bool screen_menu_handle_key(uint8_t key_id)
             screen_menu_edit = false;
             screen_menu_dirty = true;
         }
+        else if (screen_menu_current == SCREEN_MENU_PAGE_MODE)
+        {
+            if (screen_menu_cursor == 0U)
+            {
+                screen_menu_choice = APP_MODE_REMOTE; /* 遥控模式（演示） */
+                return true;
+            }
+            else if (screen_menu_cursor == 1U)
+            {
+                screen_menu_choice = APP_MODE_HOLD; /* 定距跟随（演示） */
+                return true;
+            }
+            else
+            {
+                screen_menu_back_to_main(1U);
+            }
+        }
         else if (screen_menu_current == SCREEN_MENU_PAGE_SPEED)
         {
-            if (screen_menu_cursor == 2U) screen_menu_back_to_main(1U);
+            if (screen_menu_cursor == 2U) screen_menu_back_to_main(2U);
             else
             {
                 screen_menu_edit = true;
@@ -529,7 +565,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
         }
         else if (screen_menu_current == SCREEN_MENU_PAGE_STEER)
         {
-            if (screen_menu_cursor == 4U) screen_menu_back_to_main(2U);
+            if (screen_menu_cursor == 4U) screen_menu_back_to_main(3U);
             else
             {
                 screen_menu_edit = true;
@@ -559,7 +595,7 @@ static bool screen_menu_handle_key(uint8_t key_id)
             }
             else if (screen_menu_cursor == 2U)
             {
-                screen_menu_back_to_main(4U);
+                screen_menu_back_to_main(5U);
             }
         }
     }
@@ -597,7 +633,7 @@ static bool screen_menu_create(void)
     return ips200pro_page_switch(screen_menu_page, PAGE_ANIM_OFF);
 }
 
-void screen_menu(void)
+AppMode screen_menu(void)
 {
     uint8_t prev_pressed;
     uint8_t i;
@@ -612,6 +648,7 @@ void screen_menu(void)
     screen_menu_edit = false;
     screen_menu_status[0] = '\0';
     screen_menu_dirty = true;
+    screen_menu_choice = APP_MODE_IDLE;
 
     /* 进入菜单时已按住的键先记为按下态：须松开重按才触发，避免启动/回菜单时误选 */
     key_read();
@@ -621,6 +658,15 @@ void screen_menu(void)
     {
         uint8_t pressed;
         uint8_t changed;
+        AppMode radio_mode;
+
+        /* 菜单阻塞期间也响应遥控器模式请求（只接受遥控/定距跟随） */
+        radio_mode = app_menu_poll();
+        if (radio_mode != APP_MODE_IDLE)
+        {
+            screen_menu_choice = radio_mode;
+            goto menu_exit;
+        }
 
         key_read();
         pressed = screen_keys_pressed();
@@ -655,12 +701,56 @@ void screen_menu(void)
     }
 
 menu_exit:
-    /* 开始运行：关背光，运行期不再刷新；下次回菜单重新点亮 */
-    screen_check_ok(ips200pro_set_backlight(SCREEN_BACKLIGHT_OFF));
+    /* 背光与页面切换由 app 按选定模式调 screen_mode_enter 处理（循迹关屏、演示模式保留显示） */
     for (i = 0U; i < KEY_COUNT; i++)
     {
         key[i].single_flag = false;
         key[i].double_flag = false;
         key[i].long_flag = false;
     }
+    return screen_menu_choice;
+}
+
+/* ======================== 演示模式运行页（遥控/定距跟随） ======================== */
+
+static bool screen_run_create(void)
+{
+    uint8_t i;
+
+    if (screen_run_page != 0U)
+    {
+        return ips200pro_page_switch(screen_run_page, PAGE_ANIM_OFF);
+    }
+
+    screen_run_page = ips200pro_page_create("演示模式");
+    if (screen_run_page == 0U) return false;
+    for (i = 0U; i < SCREEN_RUN_LINE_COUNT; i++)
+    {
+        screen_run_labels[i] = screen_create_label(i);
+        if (screen_run_labels[i] == 0U) return false;
+    }
+    return true;
+}
+
+bool screen_mode_enter(AppMode mode)
+{
+    if (mode == APP_MODE_TRACK)
+    {
+        /* 循迹模式运行中屏幕一定关闭（发车关屏语义）；演示模式保留显示并切到运行页 */
+        return ips200pro_set_backlight(SCREEN_BACKLIGHT_OFF);
+    }
+    if (!screen_run_create()) return false;
+    return ips200pro_set_backlight(SCREEN_BACKLIGHT);
+}
+
+bool screen_run_show(const char lines[SCREEN_RUN_LINE_COUNT][SCREEN_RUN_LINE_SIZE])
+{
+    uint8_t i;
+
+    if (screen_run_page == 0U) return false;
+    for (i = 0U; i < SCREEN_RUN_LINE_COUNT; i++)
+    {
+        if (!ips200pro_label_show_string(screen_run_labels[i], lines[i])) return false;
+    }
+    return true;
 }

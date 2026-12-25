@@ -35,6 +35,13 @@ typedef struct
     float steer_err_limit; /* 比例项误差限幅（横偏上限 1.0） */
     float steer_out_limit; /* 差速限幅（m/s，≤0 不限） */
     float steer_dead;      /* 死区内仅保留 kd2 阻尼 */
+
+    /* 定距跟随（ToF 位置环演示）：不持久化、不进菜单，只改 app_params.c 默认值 */
+    float hold_target_mm;     /* 目标距离（mm） */
+    float hold_dead_mm;       /* 距离死区（mm，± 死区内输出 0） */
+    float hold_kp;            /* 位置环比例：输出速度 m/s ÷ 距离误差 m */
+    float hold_kd;            /* 速度阻尼：输出速度 m/s ÷ 实测车体速度 m/s */
+    float hold_max_speed_mps; /* 输出速度限幅（m/s，绝对值） */
 } AppParams;
 
 extern AppParams g_app_params;

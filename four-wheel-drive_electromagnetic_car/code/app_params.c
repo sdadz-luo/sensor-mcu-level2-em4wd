@@ -26,6 +26,13 @@
 #define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 输出限幅：差速 Δv（m/s，对称） */
 #define APP_DEFAULT_STEER_DEAD       0.00f /* 死区，0 表示不启用 */
 
+/* 定距跟随（ToF 位置环演示）参数：不进菜单/Flash，只改此处默认值；量值待实车整定 */
+#define APP_DEFAULT_HOLD_TARGET_MM     150.0f /* 目标距离：前方目标板 10–20 cm */
+#define APP_DEFAULT_HOLD_DEAD_MM       10.0f  /* 距离死区 ±10 mm */
+#define APP_DEFAULT_HOLD_KP            1.0f   /* 位置比例：误差 0.1 m → 0.1 m/s */
+#define APP_DEFAULT_HOLD_KD            0.2f   /* 速度阻尼：抑制接近目标时的超调 */
+#define APP_DEFAULT_HOLD_MAX_SPEED_MPS 0.30f  /* 演示低速限幅 ±0.30 m/s */
+
 /* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
         用末尾 16 KB（16 KB=512×32 B，不链接进固件）做只追加日志，初始全 0xFF ---- */
 #define APP_FLASH_PARAM_BASE     0x0801C000UL /* 日志区起址（固件 112 KB 之后） */
@@ -211,6 +218,12 @@ void app_params_restore_defaults(void)
     g_app_params.steer_err_limit = APP_DEFAULT_STEER_ERR_LIMIT;
     g_app_params.steer_out_limit = APP_DEFAULT_STEER_OUT_LIMIT;
     g_app_params.steer_dead = APP_DEFAULT_STEER_DEAD;
+
+    g_app_params.hold_target_mm = APP_DEFAULT_HOLD_TARGET_MM;
+    g_app_params.hold_dead_mm = APP_DEFAULT_HOLD_DEAD_MM;
+    g_app_params.hold_kp = APP_DEFAULT_HOLD_KP;
+    g_app_params.hold_kd = APP_DEFAULT_HOLD_KD;
+    g_app_params.hold_max_speed_mps = APP_DEFAULT_HOLD_MAX_SPEED_MPS;
 }
 
 void app_params_init(void)

@@ -1267,6 +1267,16 @@
               <FilePath>..\code\pid.h</FilePath>
             </File>
             <File>
+              <FileName>proto.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\proto.c</FilePath>
+            </File>
+            <File>
+              <FileName>proto.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\code\proto.h</FilePath>
+            </File>
+            <File>
               <FileName>screen.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\code\screen.c</FilePath>
@@ -1285,6 +1295,16 @@
               <FileName>tof.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\code\tof.h</FilePath>
+            </File>
+            <File>
+              <FileName>tof_hold.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\code\tof_hold.c</FilePath>
+            </File>
+            <File>
+              <FileName>tof_hold.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\code\tof_hold.h</FilePath>
             </File>
             <File>
               <FileName>uart.c</FileName>

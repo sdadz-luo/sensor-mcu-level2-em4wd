@@ -13,11 +13,14 @@
 #define KEY_COUNT 12U
 
 /* 按下位图：bit0..bit11 对应 K1..K12 */
-#define KEY_BIT_K1  (1U << 0)  /* 预留 */
-#define KEY_BIT_K2  (1U << 1)  /* 预留 */
-#define KEY_BIT_K5  (1U << 4)  /* 速度上限 + */
-#define KEY_BIT_K6  (1U << 5)  /* 速度上限 - */
-#define KEY_BIT_K12 (1U << 11) /* 右摇杆按下：急停锁存/解除 */
+#define KEY_BIT_K1  (1U << 0)  /* 菜单：上移 / 编辑时 + */
+#define KEY_BIT_K2  (1U << 1)  /* 菜单：下移 / 编辑时 - */
+#define KEY_BIT_K3  (1U << 2)  /* 菜单：确认 / 进入编辑 */
+#define KEY_BIT_K4  (1U << 3)  /* 菜单：返回 / 退出编辑 */
+#define KEY_BIT_K5  (1U << 4)  /* 速度上限 +（主界面与菜单均有效） */
+#define KEY_BIT_K6  (1U << 5)  /* 速度上限 -（主界面与菜单均有效） */
+#define KEY_BIT_K11 (1U << 10) /* 左摇杆按下：打开/关闭多层菜单 */
+#define KEY_BIT_K12 (1U << 11) /* 右摇杆按下：急停锁存/解除（全页面有效） */
 
 /* 清零内部消抖状态（引脚方向与上拉由 MX_GPIO_Init 配置） */
 void key_init(void);

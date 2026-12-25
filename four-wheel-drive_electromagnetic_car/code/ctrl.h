@@ -41,11 +41,19 @@ void ctrl_init(void);
    输出直接作 PWM 比较值（±12750=85%） */
 void ctrl_speed_update(void);
 
-/* 10 ms 调用（仅运行态）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
+/* 10 ms 调用（仅循迹模式 APP_MODE_TRACK）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
    读电磁横偏与陀螺 z 轴，更新元素状态机，双PD 解算差速 Δv（m/s，不舍入）；
    电磁有效仅按采样链路判定（幅值有效性判据延后），持续无效 100 ms 后降速至 0；
    IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
+
+/* 外部目标模式（遥控/定距跟随）：设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。
+   主循环调用，与 TIM6 中断共享，内部短临界区保护；转向环在外部目标模式下不运行 */
+void ctrl_set_external_target(float left_mps, float right_mps);
+
+/* 5 ms 调用（仅外部目标模式 APP_MODE_REMOTE / APP_MODE_HOLD）：左右侧目标按加速度
+   斜坡步进后送入四轮增量式速度 PID（与循迹共用同一组 PID 与输出限幅） */
+void ctrl_speed_update_external(void);
 
 /* 拷贝 8 字段诊断快照（内部短临界区，保证来自同一控制拍） */
 void ctrl_get_debug(CtrlDebug *out);

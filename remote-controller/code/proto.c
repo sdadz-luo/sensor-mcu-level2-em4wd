@@ -63,7 +63,8 @@ void proto_encode_control(uint8_t frame[PROTO_FRAME_SIZE], uint8_t seq, const Pr
     proto_write_le16(&frame[6], control->speed_limit_mm_s);
     proto_write_le16(&frame[8], (uint16_t)control->left_target_mm_s);
     proto_write_le16(&frame[10], (uint16_t)control->right_target_mm_s);
-    /* frame[12..29]：keys 与 reserved 保留置 0 */
+    /* frame[12..13] keys 预留、frame[14] mode_req、15..29 reserved 置 0 */
+    frame[14] = control->mode_req;
     crc = proto_crc16(frame, PROTO_CRC_DATA_SIZE);
     proto_write_le16(&frame[PROTO_CRC_OFFSET], crc);
 }
@@ -86,5 +87,6 @@ bool proto_parse_telemetry(const uint8_t frame[PROTO_FRAME_SIZE], ProtoTelemetry
     telemetry->speed_mm_s = (int16_t)proto_read_le16(&frame[10]);
     telemetry->tof_distance_mm = proto_read_le16(&frame[12]);
     telemetry->tof_target_count = frame[14];
+    telemetry->mode = frame[15];
     return true;
 }

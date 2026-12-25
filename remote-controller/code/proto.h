@@ -23,12 +23,24 @@
 #define PROTO_FLAG_ARM   0x01U /* bit0 行驶使能 */
 #define PROTO_FLAG_ESTOP 0x02U /* bit1 急停 */
 
+/* 上行 mode_req（偏移 14，遥控器请求车端切换模式；0 无请求，重复发送幂等） */
+#define PROTO_MODE_REQ_NONE   0U
+#define PROTO_MODE_REQ_REMOTE 1U /* 请求进入遥控模式 */
+#define PROTO_MODE_REQ_HOLD   2U /* 请求进入定距跟随模式 */
+#define PROTO_MODE_REQ_EXIT   3U /* 请求退出演示回菜单 */
+
 /* 下行 status 位 */
 #define PROTO_STATUS_TOF_VALID     0x01U /* bit0 ToF 距离有效 */
-#define PROTO_STATUS_STOPPED       0x02U /* bit1 车端输出被强制 0 */
+#define PROTO_STATUS_STOPPED       0x02U /* bit1 车端输出被强制/处于 0 */
 #define PROTO_STATUS_REMOTE_ACTIVE 0x04U /* bit2 车端处于遥控模式 */
 #define PROTO_STATUS_TOF_READY     0x08U /* bit3 ToF 驱动初始化成功 */
 #define PROTO_TOF_INVALID_MM       0xFFFFU /* TOF_VALID=0 时的距离字段值 */
+
+/* 下行 mode（偏移 15，车端当前模式） */
+#define PROTO_MODE_IDLE   0U /* 菜单/停车 */
+#define PROTO_MODE_TRACK  1U /* 循迹 */
+#define PROTO_MODE_REMOTE 2U /* 遥控 */
+#define PROTO_MODE_HOLD   3U /* 定距跟随 */
 
 /* 上行控制帧（遥控器 → 车端）字段 */
 typedef struct
@@ -37,6 +49,7 @@ typedef struct
     uint16_t speed_limit_mm_s; /* 当前速度上限（0–1800 mm/s） */
     int16_t left_target_mm_s;  /* 左侧两轮目标速度（mm/s，正=前进） */
     int16_t right_target_mm_s; /* 右侧两轮目标速度（mm/s，正=前进） */
+    uint8_t mode_req;          /* PROTO_MODE_REQ_* */
 } ProtoControl;
 
 /* 下行遥测帧（车端 → 遥控器，ACK payload）字段 */
@@ -48,6 +61,7 @@ typedef struct
     int16_t speed_mm_s;         /* 车体平均速度（mm/s） */
     uint16_t tof_distance_mm;   /* 最近有效目标距离（mm）；无效为 0xFFFF */
     uint8_t tof_target_count;   /* 本帧检测到的目标数（0–4） */
+    uint8_t mode;               /* PROTO_MODE_* */
 } ProtoTelemetry;
 
 /* CRC-16/CCITT-FALSE：data 为 NULL 时返回 0（不会误通过帧校验） */

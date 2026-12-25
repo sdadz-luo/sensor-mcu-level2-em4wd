@@ -21,11 +21,13 @@
 #define NRF24_STANDBY_DELAY_MS  2U
 
 /* SPI 命令字 */
-#define NRF24_CMD_R_REGISTER   0x00U
-#define NRF24_CMD_W_REGISTER   0x20U
-#define NRF24_CMD_R_RX_PAYLOAD 0x61U
-#define NRF24_CMD_FLUSH_RX     0xE2U
-#define NRF24_CMD_NOP          0xFFU
+#define NRF24_CMD_R_REGISTER    0x00U
+#define NRF24_CMD_W_REGISTER    0x20U
+#define NRF24_CMD_R_RX_PAYLOAD  0x61U
+#define NRF24_CMD_W_ACK_PAYLOAD 0xA8U /* | pipe 号：写 ACK payload 到 TX FIFO（Pipe0 = 0xA8） */
+#define NRF24_CMD_FLUSH_TX      0xE1U
+#define NRF24_CMD_FLUSH_RX      0xE2U
+#define NRF24_CMD_NOP           0xFFU
 
 /* 寄存器地址 */
 #define NRF24_REG_CONFIG    0x00U
@@ -48,6 +50,7 @@
 #define NRF24_RF_SETUP_1MBPS_0DBM 0x06U /* RF_DR_LOW=0、RF_DR_HIGH=0、RF_PWR=11 */
 #define NRF24_SETUP_AW_5BYTES 0x03U
 #define NRF24_STATUS_CLEAR_ALL 0x70U /* RX_DR | TX_DS | MAX_RT 写 1 清零 */
+#define NRF24_FEATURE_EN_ACK_PAY 0x02U /* FEATURE bit1：允许 ACK payload */
 #define NRF24_MAX_FRAME_BYTES (1U + NRF24_PAYLOAD_SIZE)
 
 static const uint8_t s_nrf24_address[NRF24_ADDRESS_WIDTH] = NRF24_RX_ADDRESS;
@@ -156,8 +159,9 @@ bool nrf24_init(void)
     if (!nrf24_write_regs(NRF24_REG_TX_ADDR, s_nrf24_address, NRF24_ADDRESS_WIDTH)) return false;
     if (!nrf24_write_reg(NRF24_REG_RX_PW_P0, NRF24_PAYLOAD_SIZE)) return false;
     if (!nrf24_write_reg(NRF24_REG_DYNPD, 0x00U)) return false;      /* 静态负载 */
-    if (!nrf24_write_reg(NRF24_REG_FEATURE, 0x00U)) return false;
+    if (!nrf24_write_reg(NRF24_REG_FEATURE, NRF24_FEATURE_EN_ACK_PAY)) return false;
     if (!nrf24_execute(NRF24_CMD_FLUSH_RX, NULL, NULL, 0U)) return false;
+    if (!nrf24_execute(NRF24_CMD_FLUSH_TX, NULL, NULL, 0U)) return false;
 
     /* 清标志后上电进接收（PRX），CE 拉高开始监听 */
     if (!nrf24_write_reg(NRF24_REG_STATUS, NRF24_STATUS_CLEAR_ALL)) return false;
@@ -202,6 +206,15 @@ void nrf24_flush_rx(void)
 
     (void)nrf24_execute(NRF24_CMD_FLUSH_RX, NULL, NULL, 0U);
     (void)nrf24_write_reg(NRF24_REG_STATUS, NRF24_STATUS_RX_DR);
+}
+
+bool nrf24_load_ack_payload(const uint8_t payload[NRF24_PAYLOAD_SIZE])
+{
+    if (!s_nrf24_ready || (payload == NULL)) return false;
+
+    /* 清掉尚未被 ACK 取走的旧载荷，保证下一次自动应答带最新遥测 */
+    if (!nrf24_execute(NRF24_CMD_FLUSH_TX, NULL, NULL, 0U)) return false;
+    return nrf24_execute(NRF24_CMD_W_ACK_PAYLOAD, payload, NULL, NRF24_PAYLOAD_SIZE);
 }
 
 bool nrf24_is_ready(void)
