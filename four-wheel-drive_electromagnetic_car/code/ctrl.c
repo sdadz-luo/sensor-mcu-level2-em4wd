@@ -28,10 +28,20 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
 #define CTRL_RUN_ACCEL_MPS2    2.05f /* 运行中元素切换/恢复加速 */
 #define CTRL_DECEL_ACCEL_MPS2  5.14f /* 减速统一用该档 */
 
-/* ---- 赛道元素检测（10 ms 拍；阈值/拍数待实车标定）---- */
-#define CTRL_TURN_ERR_ENTER     0.70f /* |err| 连续达到则进直角弯 */
-#define CTRL_TURN_ERR_EXIT      0.45f /* |err| 连续低于则回直道（迟滞带防抖） */
-#define CTRL_TURN_CONFIRM_TICKS 5U    /* 连续确认 5 拍 = 50 ms */
+/* ---- 赛道元素检测（10 ms 拍；阈值/拍数/角度初值均待实车标定）----
+   直道 ⇄ 普通弯道按 |err| 迟滞分级；|err| 大偏差进入 TRACK_SHARP_TURN（直角弯与圆环
+   共用的大偏差候选）：持续短/累计转角小后回落 = 直角弯通过，大偏差持续够久或陀螺累计
+   转角达标 = 升格 TRACK_ROUNDABOUT；圆环内累计转角接近一圈且误差回落 = 出环 */
+#define CTRL_CURVE_ERR_ENTER      0.15f /* |err| 达到则进普通弯道 */
+#define CTRL_CURVE_ERR_EXIT       0.10f /* |err| 低于则回直道（迟滞带防抖） */
+#define CTRL_SHARP_ERR_ENTER      0.65f /* |err| 达到则进大偏差（直角弯/圆环候选） */
+#define CTRL_SHARP_ERR_EXIT       0.45f /* |err| 连续低于则退出大偏差 */
+#define CTRL_ELEMENT_CONFIRM_TICKS 5U   /* 连续确认 5 拍 = 50 ms */
+#define CTRL_ROUNDABOUT_ENTER_TICKS 120U  /* 大偏差持续 120 拍 = 1.2 s → 判圆环 */
+#define CTRL_ROUNDABOUT_ENTER_DEG   150.0f /* 大偏差段陀螺累计转角达到 → 判圆环 */
+#define CTRL_ROUNDABOUT_EXIT_DEG    330.0f /* 环内累计转角接近一圈且误差回落 → 出环 */
+#define CTRL_ELEMENT_ANGLE_LIMIT_DEG 450.0f /* 累计转角限幅，防丢线空转/积分漂移 */
+#define CTRL_STEER_TICK_S          0.01f /* 转向/元素环周期 10 ms，用于转角积分 */
 
 /* ---- 电磁失效与陀螺轴 ---- */
 #define CTRL_EM_INVALID_STOP_TICKS 10U /* 连续无效 10 拍（100 ms）→ 基础目标 0 */
@@ -61,8 +71,11 @@ static bool s_launching;       /* 起步阶段：到速前用起步档 */
 static bool s_ext_launching;   /* 外部目标模式起步阶段 */
 
 static volatile TrackElement s_element; /* 当前元素（主循环可读） */
-static uint8_t s_turn_enter_cnt;
-static uint8_t s_turn_exit_cnt;
+static uint8_t s_element_enter_cnt;     /* 进入目标元素/大偏差的连续确认计数 */
+static uint8_t s_element_exit_cnt;      /* 退出当前元素的连续确认计数 */
+static uint8_t s_sharp_ticks;           /* 大偏差（直角弯/圆环候选）持续拍数 */
+static float s_element_angle_deg;       /* 元素段陀螺 z 轴累计转角（deg，有符号） */
+static float s_turn_dir;                /* 进入大偏差时 err 的符号（+1/-1） */
 static uint8_t s_em_invalid_cnt;
 static bool s_fail_safe; /* 电磁持续失效降速（基础目标 0） */
 
@@ -99,7 +112,7 @@ static void ctrl_set_base_goal(float left_mps, float right_mps)
     s_base_right.goal_mps = right_mps;
 }
 
-/* 按元素/失效标志设基础目标：直道巡航、其余元素弯道，失效降速为 0 */
+/* 按元素/失效标志设基础目标：直道巡航、弯道/直角弯/圆环用弯道速度，失效降速为 0 */
 static void ctrl_apply_element_speed(void)
 {
     float base_mps = 0.0f;
@@ -138,11 +151,15 @@ static void ctrl_reset_runtime(void)
     s_ext_right.goal_mps = 0.0f;
     s_ext_launching = true;
     s_steer_diff_mps = 0.0f;
-    s_turn_enter_cnt = 0U;
-    s_turn_exit_cnt = 0U;
+    s_element_enter_cnt = 0U;
+    s_element_exit_cnt = 0U;
+    s_sharp_ticks = 0U;
+    s_element_angle_deg = 0.0f;
+    s_turn_dir = 1.0f;
     s_em_invalid_cnt = 0U;
     s_fail_safe = false;
     s_ctrl_debug.steer_output_mps = 0.0f;
+    s_ctrl_debug.element_angle_deg = 0.0f;
 }
 
 /* 左右实测速度（同侧两轮平均，m/s）写诊断快照 */
@@ -260,9 +277,56 @@ static float ctrl_clamp_mps(float value, float limit)
     return value;
 }
 
-/* 元素状态机（10 ms 拍）：直道↔直角弯，连续确认 + 迟滞；
-   圆环/坡道识别与处理延后，当前不自动进入 */
-static void ctrl_update_element(float err)
+/* err 方向归一（进入大偏差瞬间 err 为 0 时按 +1，避免方向标志为空） */
+static float ctrl_err_direction(float err)
+{
+    if (err < 0.0f) return -1.0f;
+    return 1.0f;
+}
+
+/* 进入大偏差段（直角弯/圆环候选）：清持续拍数与累计转角，记入偏差方向 */
+static void ctrl_element_begin_transient(float err)
+{
+    s_sharp_ticks = 0U;
+    s_element_angle_deg = 0.0f;
+    s_element_exit_cnt = 0U;
+    s_turn_dir = ctrl_err_direction(err);
+}
+
+/* 累计陀螺转角（10 ms 拍，仅大偏差/圆环状态调用）；限幅防止丢线空转或积分漂移 */
+static void ctrl_element_accumulate_angle(float gyro_z_dps)
+{
+    s_element_angle_deg += gyro_z_dps * CTRL_STEER_TICK_S;
+    if (s_element_angle_deg > CTRL_ELEMENT_ANGLE_LIMIT_DEG)
+    {
+        s_element_angle_deg = CTRL_ELEMENT_ANGLE_LIMIT_DEG;
+    }
+    else if (s_element_angle_deg < -CTRL_ELEMENT_ANGLE_LIMIT_DEG)
+    {
+        s_element_angle_deg = -CTRL_ELEMENT_ANGLE_LIMIT_DEG;
+    }
+}
+
+/* 大偏差退出后按当前误差回直道或普通弯道，并清候选状态 */
+static void ctrl_element_finish_transient(TrackElement *next, float abs_err)
+{
+    if (abs_err <= CTRL_CURVE_ERR_EXIT)
+    {
+        *next = TRACK_STRAIGHT;
+    }
+    else
+    {
+        *next = TRACK_CURVE;
+    }
+    s_sharp_ticks = 0U;
+    s_element_angle_deg = 0.0f;
+    s_element_exit_cnt = 0U;
+    s_element_enter_cnt = 0U;
+}
+
+/* 元素状态机（10 ms 拍）：直道 ⇄ 普通弯道 ⇄ 大偏差（直角弯/圆环候选）→ 圆环；
+   全部判据用连续确认 + 迟滞防抖，持续与累计转角区分短时直角弯与长时圆环 */
+static void ctrl_update_element(float err, float gyro_z_dps)
 {
     float abs_err = pid_abs(err);
     TrackElement next = s_element;
@@ -270,41 +334,107 @@ static void ctrl_update_element(float err)
     switch (s_element)
     {
         case TRACK_STRAIGHT:
-            s_turn_exit_cnt = 0U;
-            if (abs_err >= CTRL_TURN_ERR_ENTER)
+            s_element_exit_cnt = 0U;
+            if (abs_err >= CTRL_CURVE_ERR_ENTER)
             {
-                s_turn_enter_cnt++;
-                if (s_turn_enter_cnt >= CTRL_TURN_CONFIRM_TICKS)
+                s_element_enter_cnt++;
+                if (s_element_enter_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
                 {
-                    next = TRACK_SHARP_TURN;
-                    s_turn_enter_cnt = 0U;
+                    next = TRACK_CURVE;
+                    s_element_enter_cnt = 0U;
                 }
             }
             else
             {
-                s_turn_enter_cnt = 0U;
+                s_element_enter_cnt = 0U;
+            }
+            break;
+
+        case TRACK_CURVE:
+            if (abs_err >= CTRL_SHARP_ERR_ENTER)
+            {
+                s_element_enter_cnt++;
+                if (s_element_enter_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                {
+                    next = TRACK_SHARP_TURN;
+                    s_element_enter_cnt = 0U;
+                    ctrl_element_begin_transient(err);
+                }
+            }
+            else
+            {
+                s_element_enter_cnt = 0U;
+                if (abs_err <= CTRL_CURVE_ERR_EXIT)
+                {
+                    s_element_exit_cnt++;
+                    if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                    {
+                        next = TRACK_STRAIGHT;
+                        s_element_exit_cnt = 0U;
+                    }
+                }
+                else
+                {
+                    s_element_exit_cnt = 0U;
+                }
             }
             break;
 
         case TRACK_SHARP_TURN:
-            s_turn_enter_cnt = 0U;
-            if (abs_err <= CTRL_TURN_ERR_EXIT)
+            s_element_enter_cnt = 0U;
+            ctrl_element_accumulate_angle(gyro_z_dps);
+            if (s_sharp_ticks < 0xFFU) s_sharp_ticks++;
+
+            if (((err * s_turn_dir) < 0.0f) && (abs_err >= CTRL_CURVE_ERR_ENTER))
             {
-                s_turn_exit_cnt++;
-                if (s_turn_exit_cnt >= CTRL_TURN_CONFIRM_TICKS)
+                /* 偏差方向翻转：不是同向长弯/圆环，回普通弯道重新判 */
+                next = TRACK_CURVE;
+                s_sharp_ticks = 0U;
+                s_element_angle_deg = 0.0f;
+                s_element_exit_cnt = 0U;
+            }
+            else if (abs_err <= CTRL_SHARP_ERR_EXIT)
+            {
+                s_element_exit_cnt++;
+                if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
                 {
-                    next = TRACK_STRAIGHT;
-                    s_turn_exit_cnt = 0U;
+                    /* 短时大偏差回落 = 直角弯通过；按当前误差回直道/弯道 */
+                    ctrl_element_finish_transient(&next, abs_err);
                 }
             }
             else
             {
-                s_turn_exit_cnt = 0U;
+                s_element_exit_cnt = 0U;
+                if ((s_sharp_ticks >= CTRL_ROUNDABOUT_ENTER_TICKS) ||
+                    (pid_abs(s_element_angle_deg) >= CTRL_ROUNDABOUT_ENTER_DEG))
+                {
+                    next = TRACK_ROUNDABOUT;
+                }
+            }
+            break;
+
+        case TRACK_ROUNDABOUT:
+            ctrl_element_accumulate_angle(gyro_z_dps);
+            if ((pid_abs(s_element_angle_deg) >= CTRL_ROUNDABOUT_EXIT_DEG) &&
+                (abs_err <= CTRL_CURVE_ERR_EXIT))
+            {
+                s_element_exit_cnt++;
+                if (s_element_exit_cnt >= CTRL_ELEMENT_CONFIRM_TICKS)
+                {
+                    next = TRACK_STRAIGHT;
+                    s_sharp_ticks = 0U;
+                    s_element_angle_deg = 0.0f;
+                    s_element_exit_cnt = 0U;
+                }
+            }
+            else
+            {
+                s_element_exit_cnt = 0U;
             }
             break;
 
         default:
-            /* TRACK_ROUNDABOUT / TRACK_SLOPE：延后，当前不自动进入 */
+            next = TRACK_STRAIGHT;
             break;
     }
 
@@ -338,6 +468,7 @@ void ctrl_init(void)
     s_launching = true;        /* 本次发车处于起步阶段：用最缓起步步长，到速后切运行加速步长 */
     ctrl_apply_element_speed(); /* 按元素与 g_app_params 当前值设基础目标 */
     s_ctrl_debug.track_element = (float)s_element;
+    s_ctrl_debug.element_angle_deg = 0.0f;
 }
 
 void ctrl_speed_update(void)
@@ -399,10 +530,21 @@ void ctrl_speed_update_external(void)
     ctrl_drive_wheels(s_ext_left.now_mps, s_ext_right.now_mps);
 }
 
+/* 写转向环诊断快照字段（同一控制拍尾部调用） */
+static void ctrl_update_steer_debug(float err, float gyro_z_dps, float steer_mps)
+{
+    s_ctrl_debug.track_error = err;
+    s_ctrl_debug.gyro_z_dps = gyro_z_dps;
+    s_ctrl_debug.steer_output_mps = steer_mps;
+    s_ctrl_debug.track_element = (float)s_element;
+    s_ctrl_debug.element_angle_deg = s_element_angle_deg;
+}
+
 void ctrl_steer_update(void)
 {
     float gyro_z_dps = 0.0f;
     float err;
+    float steer_err;
     float steer_calc_mps;
 
     /* 双PD 增益/限幅/死区已在 ctrl_init() 从 g_app_params 载入，运行期不变；输出为 m/s */
@@ -432,10 +574,7 @@ void ctrl_steer_update(void)
                 ctrl_apply_element_speed();
             }
         }
-        s_ctrl_debug.track_error = 0.0f;
-        s_ctrl_debug.gyro_z_dps = gyro_z_dps;
-        s_ctrl_debug.steer_output_mps = 0.0f;
-        s_ctrl_debug.track_element = (float)s_element;
+        ctrl_update_steer_debug(0.0f, gyro_z_dps, 0.0f);
         return;
     }
 
@@ -448,16 +587,19 @@ void ctrl_steer_update(void)
     }
 
     err = em_track_get_error();
-    ctrl_update_element(err);
+    ctrl_update_element(err, gyro_z_dps);
 
-    steer_calc_mps = pid_dual_calc(&s_steer_pid, err, gyro_z_dps);
+    /* 圆环内保持入环方向：误差反号时 P/D 项不反打（环内维持方向偏差不反号） */
+    steer_err = err;
+    if ((s_element == TRACK_ROUNDABOUT) && ((err * s_turn_dir) < 0.0f))
+    {
+        steer_err = 0.0f;
+    }
+
+    steer_calc_mps = pid_dual_calc(&s_steer_pid, steer_err, gyro_z_dps);
     /* 差速直接使用 m/s 浮点值，不舍入：左右轮目标 = 基础速度 ± 差速 Δv */
     s_steer_diff_mps = steer_calc_mps;
-
-    s_ctrl_debug.track_error = err;
-    s_ctrl_debug.gyro_z_dps = gyro_z_dps;
-    s_ctrl_debug.steer_output_mps = s_steer_diff_mps;
-    s_ctrl_debug.track_element = (float)s_element;
+    ctrl_update_steer_debug(err, gyro_z_dps, s_steer_diff_mps);
 }
 
 void ctrl_get_debug(CtrlDebug *out)

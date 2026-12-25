@@ -1,16 +1,14 @@
 /**
   * @file    uart.c
-  * @brief   USART1 调试串口驱动：中断 + 环形缓冲非阻塞收发
+  * @brief   USART1 调试串口驱动：中断 + 环形缓冲非阻塞只发送（VOFA 调试波形）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
 
-/* 环形缓冲大小为 2 的幂，掩码回绕：TX 512 B（约 14 帧 JustFloat），RX 128 B */
+/* 环形缓冲大小为 2 的幂，掩码回绕：TX 512 B（约 14 帧 JustFloat） */
 #define UART_TX_BUF_SIZE 512U /* 发送缓冲（字节） */
 #define UART_TX_BUF_MASK (UART_TX_BUF_SIZE - 1U)
-#define UART_RX_BUF_SIZE 128U /* 接收缓冲（字节） */
-#define UART_RX_BUF_MASK (UART_RX_BUF_SIZE - 1U)
 
 /* 发送环：head 主循环推进，tail 发送完成中断推进；chunk 为在途连续段长度 */
 static uint8_t s_tx_buf[UART_TX_BUF_SIZE];
@@ -18,13 +16,6 @@ static volatile uint16_t s_tx_head;
 static volatile uint16_t s_tx_tail;
 static volatile uint16_t s_tx_chunk;
 static volatile bool s_tx_busy; /* HAL 发送在途 */
-
-/* 接收环：head 接收中断推进，tail 主循环推进 */
-static uint8_t s_rx_buf[UART_RX_BUF_SIZE];
-static volatile uint16_t s_rx_head;
-static volatile uint16_t s_rx_tail;
-
-static uint8_t s_rx_byte; /* Receive_IT 单字节落点 */
 
 /* 启动一段连续发送（调用方已关中断或处于 USART1 中断上下文） */
 static void uart_tx_start_locked(void)
@@ -47,21 +38,12 @@ static void uart_tx_start_locked(void)
     }
 }
 
-/* 启动单字节中断接收（初始化/接收完成/错误恢复后调用） */
-static void uart_rx_arm(void)
-{
-    (void)HAL_UART_Receive_IT(&huart1, &s_rx_byte, 1U);
-}
-
 void uart_init(void)
 {
     s_tx_head = 0U;
     s_tx_tail = 0U;
     s_tx_chunk = 0U;
     s_tx_busy = false;
-    s_rx_head = 0U;
-    s_rx_tail = 0U;
-    uart_rx_arm();
 }
 
 bool uart_send_bytes(const uint8_t *data, uint16_t len)
@@ -99,19 +81,6 @@ bool uart_send_bytes(const uint8_t *data, uint16_t len)
     return true;
 }
 
-uint16_t uart_read_bytes(uint8_t *out, uint16_t max_len)
-{
-    uint16_t count = 0U;
-
-    while ((count < max_len) && (s_rx_tail != s_rx_head))
-    {
-        out[count] = s_rx_buf[s_rx_tail];
-        count++;
-        s_rx_tail = (uint16_t)((s_rx_tail + 1U) & UART_RX_BUF_MASK);
-    }
-    return count;
-}
-
 uint16_t uart_tx_free(void)
 {
     uint16_t head = s_tx_head;
@@ -121,40 +90,10 @@ uint16_t uart_tx_free(void)
     return (uint16_t)(UART_TX_BUF_SIZE - 1U - used);
 }
 
-void uart_rx_flush(void)
-{
-    uint32_t primask;
-
-    /* 接收中断会写 s_rx_head，临界区内同时复位读写指针丢弃全部缓存 */
-    primask = __get_PRIMASK();
-    __disable_irq();
-    s_rx_head = 0U;
-    s_rx_tail = 0U;
-    __set_PRIMASK(primask);
-}
-
-void uart_rx_complete_isr(void)
-{
-    uint16_t next = (uint16_t)((s_rx_head + 1U) & UART_RX_BUF_MASK);
-
-    if (next != s_rx_tail) /* 满则丢新字节，不覆盖未读数据 */
-    {
-        s_rx_buf[s_rx_head] = s_rx_byte;
-        s_rx_head = next;
-    }
-    uart_rx_arm();
-}
-
 void uart_tx_complete_isr(void)
 {
     s_tx_tail = (uint16_t)((s_tx_tail + s_tx_chunk) & UART_TX_BUF_MASK);
     s_tx_chunk = 0U;
     s_tx_busy = false;
     uart_tx_start_locked(); /* 有待发数据则续发下一段 */
-}
-
-void uart_error_isr(void)
-{
-    /* 阻塞错误使 HAL 复位 RxState，需重新武装；非阻塞错误接收仍在进行 */
-    if (huart1.RxState == HAL_UART_STATE_READY) uart_rx_arm();
 }

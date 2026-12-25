@@ -9,7 +9,7 @@
 
 #define APP_SYS_CLK_HZ       480000000U /* 系统时钟自检目标（HSE 25 MHz → PLL1） */
 #define APP_INPUT_PERIOD_MS  10U        /* 按键/无线/ToF 轮询节拍（100 Hz） */
-#define APP_DEBUG_PERIOD_MS  10U        /* 串口命令解析与 VOFA 发送周期（100 Hz） */
+#define APP_DEBUG_PERIOD_MS  10U        /* VOFA 调试波形发送周期（100 Hz） */
 #define APP_SCREEN_PERIOD_MS 100U       /* 演示模式运行页刷新周期（10 Hz） */
 
 /* 循迹发车延时：留反应时间；期间 APP_MODE_IDLE，采样继续、PWM 0 */
@@ -24,12 +24,8 @@
 /* 外设初始化失败重试间隔（NRF24 主循环/菜单；ToF 定距跟随模式） */
 #define APP_RETRY_PERIOD_MS 1000U
 
-/* VOFA 通道 0–7 依次对应 CtrlDebug 的 8 个字段（0–3/6 为速度/差速 m/s），PC 端按此顺序绑定 */
+/* VOFA 通道 0–7 依次为四路归一化值、横偏、陀螺 z、当前元素、元素累计转角，PC 端按此顺序绑定 */
 #define APP_VOFA_CH_COUNT 8U
-
-/* 串口命令行解析缓冲：单次读取块与行缓冲大小（含 '\0'） */
-#define APP_CMD_RX_CHUNK  16U
-#define APP_CMD_LINE_SIZE 16U
 
 /* 单拍最多处理的 RX FIFO 帧数（NRF24 RX FIFO 深度 3，多取一帧兜底） */
 #define APP_RADIO_BATCH 4U
@@ -66,11 +62,6 @@ static uint32_t s_last_debug_ms;
 static uint32_t s_last_screen_ms;
 static uint32_t s_last_nrf_retry_ms;
 static uint32_t s_last_tof_retry_ms;
-
-/* 串口文本行解析状态（主循环 100 Hz 调用；app_serial_reset 丢弃停机期间残留） */
-static char s_cmd_line[APP_CMD_LINE_SIZE]; /* 当前行缓冲（含 '\0'） */
-static uint8_t s_cmd_len = 0U;             /* 已收字节数 */
-static bool s_cmd_overflow = false;        /* 超长行丢弃到下一个换行 */
 
 /* 有界格式化：错误或截断（超出 size）时把 buf 置空串，避免显示半截内容 */
 static void app_format(char *buf, size_t size, const char *fmt, ...)
@@ -144,68 +135,28 @@ static float app_clamp_speed(float value, float limit)
     return value;
 }
 
-/* 组装 8 通道诊断快照并发送一帧 JustFloat（主循环 100 Hz） */
+/* 组装 8 通道诊断快照并发送一帧 JustFloat（主循环 100 Hz）
+   电磁元素标定通道：CH0–CH3 四路归一化值（左外/左内/右内/右外，和恒为 1）、
+   CH4 横偏 err、CH5 陀螺 z 轴角速度、CH6 当前元素、CH7 元素段累计转角 */
 static void app_vofa_send(void)
 {
     CtrlDebug dbg;
+    EmTrackFeatures em = {0};
     float channels[APP_VOFA_CH_COUNT];
+    uint8_t i;
 
     ctrl_get_debug(&dbg);
-    channels[0] = dbg.left_target_mps;
-    channels[1] = dbg.left_speed_mps;
-    channels[2] = dbg.right_target_mps;
-    channels[3] = dbg.right_speed_mps;
+    (void)em_track_get_features(&em);
+    for (i = 0U; i < EM_TRACK_CH_COUNT; i++)
+    {
+        channels[i] = em.norm[i];
+    }
     channels[4] = dbg.track_error;
     channels[5] = dbg.gyro_z_dps;
-    channels[6] = dbg.steer_output_mps;
-    channels[7] = dbg.track_element;
+    channels[6] = dbg.track_element;
+    channels[7] = dbg.element_angle_deg;
 
     vofa_send(channels, (uint8_t)APP_VOFA_CH_COUNT);
-}
-
-/* 串口文本行解析（主循环调用）：仅识别 "stop"，不回显文本；返回是否收到停车命令 */
-static bool app_cmd_poll(void)
-{
-    bool stop_requested = false;
-    uint8_t rx[APP_CMD_RX_CHUNK];
-    uint16_t n;
-    uint16_t i;
-
-    n = uart_read_bytes(rx, (uint16_t)sizeof(rx));
-    for (i = 0U; i < n; i++)
-    {
-        char c = (char)rx[i];
-
-        if (c == '\r') continue;
-
-        if (c == '\n')
-        {
-            s_cmd_line[s_cmd_len] = '\0';
-            if (!s_cmd_overflow && (strcmp(s_cmd_line, "stop") == 0)) stop_requested = true;
-            s_cmd_len = 0U;
-            s_cmd_overflow = false;
-            continue;
-        }
-
-        if (s_cmd_len < (APP_CMD_LINE_SIZE - 1U))
-        {
-            s_cmd_line[s_cmd_len] = c;
-            s_cmd_len++;
-        }
-        else
-        {
-            s_cmd_overflow = true; /* 超长行丢弃到换行后重新同步 */
-        }
-    }
-    return stop_requested;
-}
-
-/* 丢弃停机/菜单期间到达的串口字节与未完成行，避免恢复运行后误触发旧 stop */
-static void app_serial_reset(void)
-{
-    uart_rx_flush();
-    s_cmd_len = 0U;
-    s_cmd_overflow = false;
 }
 
 /* 组一帧下行遥测并装载为 ACK payload（主循环调用；无线未就绪时直接返回） */
@@ -535,7 +486,6 @@ static void app_enter_mode(AppMode mode)
     }
 
     ctrl_init();
-    app_serial_reset();
 
     s_remote_frame_seen = false;
     memset(&s_remote_ctrl, 0, sizeof(s_remote_ctrl));
@@ -558,13 +508,12 @@ static void app_enter_mode(AppMode mode)
     app_telemetry_load();
 }
 
-/* 退出运行态回菜单（串口 stop / 遥控器退出请求）：停车并复位，下次 app_main 进入阻塞菜单 */
+/* 退出运行态回菜单（遥控器退出请求）：停车并复位，下次 app_main 进入阻塞菜单 */
 static void app_exit_to_menu(void)
 {
     g_app_mode = APP_MODE_IDLE;
     motor_stop_all();
     ctrl_init();
-    app_serial_reset();
     s_remote_frame_seen = false;
     memset(&s_remote_ctrl, 0, sizeof(s_remote_ctrl));
     s_remote_forced_zero = true;
@@ -664,7 +613,7 @@ void app_init(void)
 }
 
 /* 主循环：IDLE 时阻塞在菜单；运行态按 10 ms 时间片轮询按键状态机、无线与 ToF，
-   100 Hz 串口命令/VOFA，演示模式 10 Hz 刷新屏幕运行页 */
+   100 Hz 发送 VOFA 调试波形，演示模式 10 Hz 刷新屏幕运行页 */
 void app_main(void)
 {
     uint32_t now;
@@ -714,11 +663,6 @@ void app_main(void)
     if ((uint32_t)(now - s_last_debug_ms) >= APP_DEBUG_PERIOD_MS)
     {
         s_last_debug_ms = now;
-        if (app_cmd_poll())
-        {
-            app_exit_to_menu();
-            return;
-        }
         app_vofa_send(); /* 运行态（循迹/遥控/定距跟随）发送波形 */
     }
 

@@ -1,6 +1,6 @@
 /**
   * @file    isr.c
-  * @brief   HAL 中断回调集中实现（TIM6 控制节拍、USART1 收发），转调各模块
+  * @brief   HAL 中断回调集中实现（TIM6 控制节拍、USART1 发送完成），转调各模块
   * @author  sdadz-luo
   */
 
@@ -51,21 +51,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     }
 }
 
-/* USART1 回调（中断上下文，优先级 2 低于 TIM6） */
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
-{
-    if (huart->Instance != USART1) return;
-    uart_rx_complete_isr();
-}
-
+/* USART1 发送完成回调（中断上下文，优先级 2 低于 TIM6；串口只发送调试波形） */
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance != USART1) return;
     uart_tx_complete_isr();
-}
-
-void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
-{
-    if (huart->Instance != USART1) return;
-    uart_error_isr();
 }

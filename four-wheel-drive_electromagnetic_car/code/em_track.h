@@ -3,7 +3,7 @@
 
 /**
   * @file    em_track.h
-  * @brief   电磁四通道（ADC1 PA2–PA5）：10 ms 周期 5 轮去极值平均 + 差和比横偏
+  * @brief   电磁四通道（ADC1 PA2–PA5）：10 ms 周期 5 轮去极值平均 + 横偏与归一化特征
   * @author  sdadz-luo
   */
 
@@ -12,7 +12,8 @@
 
 #define EM_TRACK_CH_COUNT 4U /* ADC1 Rank 顺序：CH0→PA2、CH1→PA3、CH2→PA4、CH3→PA5 */
 
-/* 逻辑通道按 Rank 排列；通道↔线圈物理位置/极性装车后标定 */
+/* 逻辑通道按 Rank 排列；与线圈物理位置的对应关系装车后按实车标定
+   （默认按 docs/电磁检测方案.md：左外、左内、右内、右外） */
 typedef enum
 {
     EM_CH_0 = 0,
@@ -21,21 +22,42 @@ typedef enum
     EM_CH_3
 } EmTrackChannel;
 
+/* 横向线圈逻辑映射：内圈特征用于 inner_ratio 与元素识别；装车后核对物理位置 */
+#define EM_CH_LEFT_OUTER   EM_CH_0
+#define EM_CH_LEFT_INNER   EM_CH_1
+#define EM_CH_RIGHT_INNER  EM_CH_2
+#define EM_CH_RIGHT_OUTER  EM_CH_3
+
+/* 电磁特征快照（10 ms 拍更新，TIM6 中断写、主循环经 em_track_get_features 临界区拷贝） */
+typedef struct
+{
+    uint16_t raw[EM_TRACK_CH_COUNT]; /* 5 轮去极值平均后的四通道预归一化值（Rank 顺序） */
+    float norm[EM_TRACK_CH_COUNT];   /* 归一化通道值 raw[i]/sum，四者和为 1（sum=0 时为 0） */
+    float sum;                       /* 四通道总幅值（raw 计数之和） */
+    float inner_ratio;               /* 内圈占比 norm[左内]+norm[右内]，∈[0,1] */
+    float error;                     /* 横偏 (A−B)/(A+B)，A=CH0+CH1、B=CH2+CH3，∈[-1,1] */
+    bool signal_valid;               /* 幅值判据：sum 不低于下限且无通道饱和（阈值待实车标定） */
+} EmTrackFeatures;
+
 /* 初始化：ADC 硬件校准并使能（失败进 Error_Handler） */
 void em_track_init(void);
 
-/* 10 ms 调用（TIM6 与转向环同拍）：5 轮 4 通道去极值平均后更新横偏；
+/* 10 ms 调用（TIM6 与转向环同拍）：5 轮 4 通道去极值平均后更新横偏与特征；
    逐 Rank 有界自旋等 EOC/EOS；任一轮失败则丢弃整批并置无效 */
 void em_track_update(void);
 
-/* 取最近有效采样的四通道预归一化值（按 Rank 顺序）；无效返回 false */
+/* 取最近有效采样的四通道预归一化值（按 Rank 顺序）；采样链路无完整数据返回 false */
 bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
 
-/* 横偏 err=(A−B)/(A+B)：A=CH0+CH1、B=CH2+CH3，∈[-1,1]；无有效采样或总幅值 0 返回 0 */
+/* 横偏 err=(A−B)/(A+B)：A=CH0+CH1、B=CH2+CH3，∈[-1,1]；
+   无有效采样、幅值判据无效或总幅值 0 返回 0 */
 float em_track_get_error(void);
 
-/* 最近一次 update 是否有效（仅按采样链路完整性判定，低幅值/饱和幅值判据延后；
+/* 最近一拍是否可信：采样链路完整且幅值判据有效（低幅值丢线/饱和削顶判无效；
    失效时横偏为 0，控制层据此降级） */
 bool em_track_is_valid(void);
+
+/* 拷贝最近一拍的特征快照（主循环调用，内部短临界区）；采样链路无完整数据返回 false */
+bool em_track_get_features(EmTrackFeatures *out);
 
 #endif /* EM_TRACK_H */

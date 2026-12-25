@@ -8,28 +8,31 @@
   * @author  sdadz-luo
   */
 
-/* 赛道元素：首版只实现直道 ↔ 直角弯；圆环/坡道识别与处理延后（后续版本，当前不自动进入） */
+/* 赛道元素：直道 / 普通弯道 / 直角弯 / 圆环。
+   圆环含入环确认与环内阶段（TRACK_SHARP_TURN 同时充当大偏差候选）；
+   坡道识别与处理延后（当前不自动进入） */
 typedef enum
 {
     TRACK_STRAIGHT = 0,
-    TRACK_SHARP_TURN,
-    TRACK_ROUNDABOUT,
-    TRACK_SLOPE
+    TRACK_CURVE,      /* 普通弯道（中等偏差，降速至 turn_speed_mps） */
+    TRACK_SHARP_TURN, /* 直角弯（大偏差短时通过；持续够久/转角达标升格圆环） */
+    TRACK_ROUNDABOUT  /* 圆环（入环确认与环内，累计转角接近一圈且误差回落出环） */
 } TrackElement;
 
-/* 诊断快照：控制中断写、主循环 ctrl_get_debug 临界区拷贝；字段顺序即 VOFA 通道 0–7。
+/* 诊断快照：控制中断写、主循环 ctrl_get_debug 临界区拷贝。
    目标/实测/差速单位均为真实速度 m/s（计算不舍入，VOFA 按 float 原值传输；
    测量侧速为同侧两轮平均） */
 typedef struct
 {
-    float left_target_mps;  /* 左目标速度（m/s，基础速度叠加差速后） */
-    float left_speed_mps;   /* 左实测速度（m/s，同侧两轮平均） */
-    float right_target_mps; /* 右目标速度（m/s，基础速度叠加差速后） */
-    float right_speed_mps;  /* 右实测速度（m/s，同侧两轮平均） */
-    float track_error;      /* 电磁横偏 err ∈ [-1,1]（采样无效时为 0） */
-    float gyro_z_dps;       /* 陀螺 z 轴角速度 dps（IMU 异常时为 0） */
-    float steer_output_mps; /* 转向差速 Δv（m/s） */
-    float track_element;    /* 当前赛道元素（TrackElement 枚举值） */
+    float left_target_mps;   /* 左目标速度（m/s，基础速度叠加差速后） */
+    float left_speed_mps;    /* 左实测速度（m/s，同侧两轮平均） */
+    float right_target_mps;  /* 右目标速度（m/s，基础速度叠加差速后） */
+    float right_speed_mps;   /* 右实测速度（m/s，同侧两轮平均） */
+    float track_error;       /* 电磁横偏 err ∈ [-1,1]（采样无效时为 0） */
+    float gyro_z_dps;        /* 陀螺 z 轴角速度 dps（IMU 异常时为 0） */
+    float steer_output_mps;  /* 转向差速 Δv（m/s） */
+    float track_element;     /* 当前赛道元素（TrackElement 枚举值） */
+    float element_angle_deg; /* 元素段陀螺 z 轴累计转角（deg，仅大偏差/圆环状态累计） */
 } CtrlDebug;
 
 /* 初始化控制状态并按 g_app_params 当前值载入两环增益/限幅与基础目标；
@@ -42,9 +45,9 @@ void ctrl_init(void);
 void ctrl_speed_update(void);
 
 /* 10 ms 调用（仅循迹模式 APP_MODE_TRACK）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
-   读电磁横偏与陀螺 z 轴，更新元素状态机，双PD 解算差速 Δv（m/s，不舍入）；
-   电磁有效仅按采样链路判定（幅值有效性判据延后），持续无效 100 ms 后降速至 0；
-   IMU 异常按角速度 0 继续 */
+   读电磁横偏与陀螺 z 轴，更新元素状态机（直道/普通弯道/直角弯/圆环，阈值待实车标定），
+   双PD 解算差速 Δv（m/s，不舍入）；电磁有效性=采样链路完整+幅值判据（em_track_is_valid），
+   持续无效 100 ms 后降速至 0；IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
 
 /* 外部目标模式（遥控/定距跟随）：设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。
