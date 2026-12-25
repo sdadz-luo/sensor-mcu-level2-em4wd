@@ -94,8 +94,8 @@ static void app_format(char *buf, size_t size, const char *fmt, ...)
     }
 }
 
-/* mm/s → m/s 两位小数文本（0.01 m/s 四舍五入）；with_sign 为真时正数带 '+' */
-static void app_format_mps(char *buf, size_t size, int16_t speed_mm_s, bool with_sign)
+/* mm/s 整数 → m/s 两位小数文本（0.01 m/s 四舍五入）；with_sign 为真时正数带 '+' */
+static void app_format_mm_s(char *buf, size_t size, int16_t speed_mm_s, bool with_sign)
 {
     uint32_t magnitude;
     uint32_t centi;
@@ -115,6 +115,40 @@ static void app_format_mps(char *buf, size_t size, int16_t speed_mm_s, bool with
     frac = (unsigned long)(centi % 100U);
 
     if (speed_mm_s < 0)
+    {
+        app_format(buf, size, "-%lu.%02lu", whole, frac);
+    }
+    else if (with_sign)
+    {
+        app_format(buf, size, "+%lu.%02lu", whole, frac);
+    }
+    else
+    {
+        app_format(buf, size, "%lu.%02lu", whole, frac);
+    }
+}
+
+/* 速度 float m/s → 两位小数文本（0.01 m/s 四舍五入）；with_sign 为真时正数带 '+' */
+static void app_format_mps(char *buf, size_t size, float speed_mps, bool with_sign)
+{
+    float scaled = speed_mps * 100.0f;
+    bool negative = false;
+    uint32_t centi;
+    unsigned long whole;
+    unsigned long frac;
+
+    if (scaled < 0.0f)
+    {
+        negative = true;
+        scaled = -scaled;
+    }
+    /* 限幅防 float→uint32 越界（仅显示用，正常车速远小于该值） */
+    if (scaled > 3000000.0f) scaled = 3000000.0f;
+    centi = (uint32_t)(scaled + 0.5f);
+    whole = (unsigned long)(centi / 100U);
+    frac = (unsigned long)(centi % 100U);
+
+    if (negative)
     {
         app_format(buf, size, "-%lu.%02lu", whole, frac);
     }
@@ -636,8 +670,8 @@ static void app_ui_render(void)
     /* 行 2（y=26）：本地目标速度（仅车端处于遥控模式时显示，其余显示 --） */
     if (s_telemetry_fresh && (s_telemetry.mode == PROTO_MODE_REMOTE))
     {
-        app_format_mps(left_str, sizeof(left_str), s_ui_left_mm_s, true);
-        app_format_mps(right_str, sizeof(right_str), s_ui_right_mm_s, true);
+        app_format_mm_s(left_str, sizeof(left_str), s_ui_left_mm_s, true);
+        app_format_mm_s(right_str, sizeof(right_str), s_ui_right_mm_s, true);
         app_format(line, sizeof(line), "目标 L%s R%s", left_str, right_str);
     }
     else
@@ -649,7 +683,7 @@ static void app_ui_render(void)
     /* 行 3（y=39）：车端实测平均速度（遥测新鲜才显示，否则 --） */
     if (s_telemetry_fresh)
     {
-        app_format_mps(left_str, sizeof(left_str), s_telemetry.speed_mm_s, false);
+        app_format_mps(left_str, sizeof(left_str), s_telemetry.speed_mps, false);
         app_format(line, sizeof(line), "实际 %s m/s", left_str);
     }
     else

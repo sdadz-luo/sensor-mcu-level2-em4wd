@@ -21,6 +21,19 @@ static void proto_write_le16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)((value >> 8) & 0xFFU);
 }
 
+/* 小端 32 位浮点读（按字节拼装 IEEE-754 位型，避免非对齐强转） */
+static float proto_read_float(const uint8_t *p)
+{
+    uint32_t bits = (uint32_t)p[0] |
+                    ((uint32_t)p[1] << 8) |
+                    ((uint32_t)p[2] << 16) |
+                    ((uint32_t)p[3] << 24);
+    float value;
+
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
 uint16_t proto_crc16(const uint8_t *data, uint16_t length)
 {
     uint16_t crc = 0xFFFFU;
@@ -82,11 +95,11 @@ bool proto_parse_telemetry(const uint8_t frame[PROTO_FRAME_SIZE], ProtoTelemetry
     if (crc != proto_read_le16(&frame[PROTO_CRC_OFFSET])) return false;
 
     telemetry->status = frame[4];
-    telemetry->left_speed_mm_s = (int16_t)proto_read_le16(&frame[6]);
-    telemetry->right_speed_mm_s = (int16_t)proto_read_le16(&frame[8]);
-    telemetry->speed_mm_s = (int16_t)proto_read_le16(&frame[10]);
-    telemetry->tof_distance_mm = proto_read_le16(&frame[12]);
-    telemetry->tof_target_count = frame[14];
-    telemetry->mode = frame[15];
+    telemetry->left_speed_mps = proto_read_float(&frame[6]);
+    telemetry->right_speed_mps = proto_read_float(&frame[10]);
+    telemetry->speed_mps = proto_read_float(&frame[14]);
+    telemetry->tof_distance_mm = proto_read_le16(&frame[18]);
+    telemetry->tof_target_count = frame[20];
+    telemetry->mode = frame[21];
     return true;
 }

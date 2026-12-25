@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #define PROTO_MAGIC          0x52U /* 固定 'R' */
-#define PROTO_VERSION        0x01U /* 协议版本 */
+#define PROTO_VERSION        0x02U /* 协议版本：v2 遥测速度字段为 float m/s、偏移调整 */
 #define PROTO_TYPE_CONTROL   0x01U /* 上行控制帧 */
 #define PROTO_TYPE_TELEMETRY 0x02U /* 下行遥测帧 */
 #define PROTO_FRAME_SIZE     32U   /* 静态负载长度（字节） */
@@ -36,7 +36,7 @@
 #define PROTO_STATUS_TOF_READY     0x08U /* bit3 ToF 驱动初始化成功 */
 #define PROTO_TOF_INVALID_MM       0xFFFFU /* TOF_VALID=0 时的距离字段值 */
 
-/* 下行 mode（偏移 15，车端当前模式） */
+/* 下行 mode（偏移 21，车端当前模式） */
 #define PROTO_MODE_IDLE   0U /* 菜单/停车 */
 #define PROTO_MODE_TRACK  1U /* 循迹 */
 #define PROTO_MODE_REMOTE 2U /* 遥控 */
@@ -55,13 +55,13 @@ typedef struct
 /* 下行遥测帧（车端 → 遥控器，ACK payload）字段 */
 typedef struct
 {
-    uint8_t status;             /* PROTO_STATUS_* 位组合 */
-    int16_t left_speed_mm_s;    /* 左侧两轮实测平均速度（mm/s） */
-    int16_t right_speed_mm_s;   /* 右侧两轮实测平均速度（mm/s） */
-    int16_t speed_mm_s;         /* 车体平均速度（mm/s） */
-    uint16_t tof_distance_mm;   /* 最近有效目标距离（mm）；无效为 0xFFFF */
-    uint8_t tof_target_count;   /* 本帧检测到的目标数（0–4） */
-    uint8_t mode;               /* PROTO_MODE_* */
+    uint8_t status;             /* 偏移 4：PROTO_STATUS_* 位组合 */
+    float left_speed_mps;       /* 偏移 6–9：左侧两轮实测平均速度（m/s，float LE） */
+    float right_speed_mps;      /* 偏移 10–13：右侧两轮实测平均速度（m/s，float LE） */
+    float speed_mps;            /* 偏移 14–17：车体平均速度（m/s，float LE） */
+    uint16_t tof_distance_mm;   /* 偏移 18–19：最近有效目标距离（mm）；无效为 0xFFFF */
+    uint8_t tof_target_count;   /* 偏移 20：本帧检测到的目标数（0–4） */
+    uint8_t mode;               /* 偏移 21：PROTO_MODE_* */
 } ProtoTelemetry;
 
 /* CRC-16/CCITT-FALSE：data 为 NULL 时返回 0（不会误通过帧校验） */

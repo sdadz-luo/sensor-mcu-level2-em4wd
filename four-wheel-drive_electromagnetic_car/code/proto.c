@@ -21,6 +21,18 @@ static void proto_write_le16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)((value >> 8) & 0xFFU);
 }
 
+/* 小端 32 位浮点写（IEEE-754 位型按字节拆装，避免非对齐强转） */
+static void proto_write_float(uint8_t *p, float value)
+{
+    uint32_t bits;
+
+    memcpy(&bits, &value, sizeof(bits));
+    p[0] = (uint8_t)(bits & 0xFFU);
+    p[1] = (uint8_t)((bits >> 8) & 0xFFU);
+    p[2] = (uint8_t)((bits >> 16) & 0xFFU);
+    p[3] = (uint8_t)((bits >> 24) & 0xFFU);
+}
+
 uint16_t proto_crc16(const uint8_t *data, uint16_t length)
 {
     uint16_t crc = 0xFFFFU;
@@ -80,13 +92,13 @@ void proto_encode_telemetry(uint8_t frame[PROTO_FRAME_SIZE], uint8_t seq, const 
     frame[3] = seq;
     frame[4] = telemetry->status;
     /* frame[5] reserved = 0 */
-    proto_write_le16(&frame[6], (uint16_t)telemetry->left_speed_mm_s);
-    proto_write_le16(&frame[8], (uint16_t)telemetry->right_speed_mm_s);
-    proto_write_le16(&frame[10], (uint16_t)telemetry->speed_mm_s);
-    proto_write_le16(&frame[12], telemetry->tof_distance_mm);
-    frame[14] = telemetry->tof_target_count;
-    frame[15] = telemetry->mode;
-    /* frame[16..29] reserved 保留置 0 */
+    proto_write_float(&frame[6], telemetry->left_speed_mps);
+    proto_write_float(&frame[10], telemetry->right_speed_mps);
+    proto_write_float(&frame[14], telemetry->speed_mps);
+    proto_write_le16(&frame[18], telemetry->tof_distance_mm);
+    frame[20] = telemetry->tof_target_count;
+    frame[21] = telemetry->mode;
+    /* frame[22..29] reserved 保留置 0 */
     crc = proto_crc16(frame, PROTO_CRC_DATA_SIZE);
     proto_write_le16(&frame[PROTO_CRC_OFFSET], crc);
 }

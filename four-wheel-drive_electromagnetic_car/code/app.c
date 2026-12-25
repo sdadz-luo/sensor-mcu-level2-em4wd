@@ -109,24 +109,6 @@ static void app_format_speed(char *dst, size_t size, float value)
                (unsigned long)(magnitude / 100U), (unsigned long)(magnitude % 100U));
 }
 
-/* 速度 m/s → mm/s（四舍五入并限幅 int16，遥测帧用） */
-static int16_t app_speed_to_mm_s(float speed_mps)
-{
-    float scaled = speed_mps * 1000.0f;
-
-    if (scaled >= 32767.0f) scaled = 32767.0f;
-    if (scaled <= -32768.0f) scaled = -32768.0f;
-    if (scaled >= 0.0f)
-    {
-        scaled += 0.5f;
-    }
-    else
-    {
-        scaled -= 0.5f;
-    }
-    return (int16_t)scaled;
-}
-
 /* 对称限幅 */
 static float app_clamp_speed(float value, float limit)
 {
@@ -173,9 +155,9 @@ static void app_telemetry_load(void)
     memset(&telemetry, 0, sizeof(telemetry));
     ctrl_get_debug(&dbg);
 
-    telemetry.left_speed_mm_s = app_speed_to_mm_s(dbg.left_speed_mps);
-    telemetry.right_speed_mm_s = app_speed_to_mm_s(dbg.right_speed_mps);
-    telemetry.speed_mm_s = app_speed_to_mm_s((dbg.left_speed_mps + dbg.right_speed_mps) * 0.5f);
+    telemetry.left_speed_mps = dbg.left_speed_mps;
+    telemetry.right_speed_mps = dbg.right_speed_mps;
+    telemetry.speed_mps = (dbg.left_speed_mps + dbg.right_speed_mps) * 0.5f;
 
     if (s_tof_valid)
     {
