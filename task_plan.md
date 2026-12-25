@@ -88,6 +88,11 @@
 | 69 | 2026-12-24 | 遥控器文档收尾整理 | **Status:** complete |
 | 70 | 2026-12-24 | 工作区文档全面审查与重档整理 | **Status:** complete |
 | 71 | 2026-12-24 | 文档合并与工作区清理（遥控器两篇合并为 `docs/遥控器方案.md`，压缩 `task_plan.md`/`findings.md`，删除生成 docx 与 `.tmp`） | **Status:** complete |
+| 72 | 2026-12-24 | 遥控器端首版固件（`code/` 8 模块、协议与主机测试、OLED 字库生成脚本、`.clangd`/`compile_flags.txt`、构建与文档同步） | **Status:** complete |
+| 73 | 2026-12-25 | 按键调整（速度上限改 K5/K6）与 SWD 1 MHz 实测记录 | **Status:** complete |
+| 74 | 2026-12-25 | 失联时 OLED 照常显示（显示目标与发送目标分离） | **Status:** complete |
+| 75 | 2026-12-25 | 摇杆归一化改每轴端点标定（死区仅中心，外围无死区） | **Status:** complete |
+| 76 | 2026-12-25 | 左摇杆极坐标混控（斜推=斜前移动：外轮保持/内轮减速，横向剩余原地转） | **Status:** complete |
 
 ## 下一步
 
@@ -95,7 +100,7 @@
 2. 整机/剩余硬件（主板、TB6612 四路版、调理板等）到货后，按 `docs/软件配置方案.md` 第 6 节整机实测（核心板桌面已完成 USART1 收发、IMU963RA、IPS200PRO INT→PB4、编码器单 FL 接口轮流 4 个；含无线 DAP 串口透传与 VOFA+ 波形）；方案 A 新板打板后补测 NRF24 收发与 ToF 测距；只把最终状态写入文档（不记录历史）。
 3. 课程任务书口径：PCB 提交范围、自绕线圈、拓展模块选题待与用户确认后再改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
 4. 修改 `.uvprojx` 的宏或 include 路径后，重跑 `keil-clangd-setup` 更新 `.clangd` / `compile_flags.txt`。
-5. 遥控器固件开发：按 `docs/遥控器方案.md` 在 `main()` 加 `HAL_ADCEx_Calibration_Start(&hadc1)` 与 `HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, 4)`，建 `code/` 模块（OLED、NRF24 PTX + ACK payload 读取、摇杆 ADC、按键扫描、速度上限与急停）；按第 7–11 节组帧并实现车端遥控模式、ToF 遥测（ACK payload）与 `nrf24.c` 驱动扩展（接入 `app`），与车端联调（PB11/PB12 输出速度可选改 High）。
+5. 遥控器剩余工作：遥控器端首版固件已完成并实机验证 OLED 显示、摇杆与按键交互（`remote-controller/code/` 8 模块，详见 `docs/遥控器方案.md` 12.3/12.4）；待做摇杆符号与每轴端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、OLED 方向核对、按键丝印核对、NRF24 PTX 收发与 ACK payload 实测、车端遥控模式（菜单入口/目标接口）、ToF 遥测与车端 `nrf24.c` ACK payload 扩展（接入 `app`），以及整机联调（PB11/PB12 输出速度可选改 High）。
 
 ## 错误表
 

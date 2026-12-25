@@ -1,0 +1,62 @@
+#ifndef PROTO_H
+#define PROTO_H
+
+/**
+  * @file    proto.h
+  * @brief   遥控器 <-> 车端 32 字节无线协议帧编解码与 CRC-16/CCITT-FALSE
+  *          多字节字段小端；CRC 覆盖字节 0–29（poly 0x1021、init 0xFFFF、无反转、xorout 0）
+  * @author  sdadz-luo
+  */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define PROTO_MAGIC          0x52U /* 固定 'R' */
+#define PROTO_VERSION        0x01U /* 协议版本 */
+#define PROTO_TYPE_CONTROL   0x01U /* 上行控制帧 */
+#define PROTO_TYPE_TELEMETRY 0x02U /* 下行遥测帧 */
+#define PROTO_FRAME_SIZE     32U   /* 静态负载长度（字节） */
+#define PROTO_CRC_OFFSET     30U   /* CRC 字段偏移 */
+#define PROTO_CRC_DATA_SIZE  30U   /* CRC 覆盖长度（字节 0–29） */
+
+/* 上行 flags 位 */
+#define PROTO_FLAG_ARM   0x01U /* bit0 行驶使能 */
+#define PROTO_FLAG_ESTOP 0x02U /* bit1 急停 */
+
+/* 下行 status 位 */
+#define PROTO_STATUS_TOF_VALID     0x01U /* bit0 ToF 距离有效 */
+#define PROTO_STATUS_STOPPED       0x02U /* bit1 车端输出被强制 0 */
+#define PROTO_STATUS_REMOTE_ACTIVE 0x04U /* bit2 车端处于遥控模式 */
+#define PROTO_STATUS_TOF_READY     0x08U /* bit3 ToF 驱动初始化成功 */
+#define PROTO_TOF_INVALID_MM       0xFFFFU /* TOF_VALID=0 时的距离字段值 */
+
+/* 上行控制帧（遥控器 → 车端）字段 */
+typedef struct
+{
+    uint8_t flags;             /* PROTO_FLAG_* 位组合 */
+    uint16_t speed_limit_mm_s; /* 当前速度上限（0–1800 mm/s） */
+    int16_t left_target_mm_s;  /* 左侧两轮目标速度（mm/s，正=前进） */
+    int16_t right_target_mm_s; /* 右侧两轮目标速度（mm/s，正=前进） */
+} ProtoControl;
+
+/* 下行遥测帧（车端 → 遥控器，ACK payload）字段 */
+typedef struct
+{
+    uint8_t status;             /* PROTO_STATUS_* 位组合 */
+    int16_t left_speed_mm_s;    /* 左侧两轮实测平均速度（mm/s） */
+    int16_t right_speed_mm_s;   /* 右侧两轮实测平均速度（mm/s） */
+    int16_t speed_mm_s;         /* 车体平均速度（mm/s） */
+    uint16_t tof_distance_mm;   /* 最近有效目标距离（mm）；无效为 0xFFFF */
+    uint8_t tof_target_count;   /* 本帧检测到的目标数（0–4） */
+} ProtoTelemetry;
+
+/* CRC-16/CCITT-FALSE：data 为 NULL 时返回 0（不会误通过帧校验） */
+uint16_t proto_crc16(const uint8_t *data, uint16_t length);
+
+/* 组装 32 字节上行控制帧（含 zero 填充的 keys/reserved 与末尾 CRC）；frame/control 为 NULL 时忽略 */
+void proto_encode_control(uint8_t frame[PROTO_FRAME_SIZE], uint8_t seq, const ProtoControl *control);
+
+/* 校验并解析 32 字节下行遥测帧（magic/version/type/CRC 任一不符返回 false 且不改写 telemetry） */
+bool proto_parse_telemetry(const uint8_t frame[PROTO_FRAME_SIZE], ProtoTelemetry *telemetry);
+
+#endif /* PROTO_H */

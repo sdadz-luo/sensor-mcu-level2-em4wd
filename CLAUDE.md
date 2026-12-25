@@ -53,7 +53,10 @@ four-wheel-drive_electromagnetic_car/      # CubeMX 工程
 └── MDK-ARM/                # Keil 工程 four-wheel-drive_electromagnetic_car.uvprojx
 remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立板）
 ├── remote-controller.ioc   # CubeMX 配置（引脚/时钟/外设）
+├── .clangd / compile_flags.txt # VS Code clangd 配置（keil-clangd-setup 生成，勿删）
 ├── Core/Src|Inc/           # CubeMX 生成代码（保持生成状态）
+├── code/                   # 用户模块（headline.h 聚合；oled_font/oled/key/joystick/proto/nrf24/app）
+├── tools/gen_font.py       # OLED 点阵字库生成脚本（生成 code/oled_font.c，按需运行）
 ├── Drivers/                # HAL 库与 CMSIS（勿改）
 └── MDK-ARM/                # Keil 工程 remote-controller.uvprojx
 龙哥开源/                   # 课程参考实现（G431 + HAL），已 gitignore，不入库
@@ -153,7 +156,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 4. 电磁线圈来源（自绕 / 成品电感）
 5. 屏 INT 接 PB4 的握手验证：CubeMX 配 PB4=GPIO_Input + Pull-up、不使能 EXTI（SYS Debug=Serial Wire）；驱动每包前等 INT 高（300 ms 超时）；核心板桌面已验证显示/参数菜单正常，新板按 PB4 走线；旧板 v0.37 若未走线需飞线或改版并整机复核
 6. 装车后标定项（所有模块物理位置/朝向：电机与编码器↔车轮位置及正方向、线圈通道↔位置及极性、IMU 安装轴与角速度符号）
-7. 新板（方案 A）打板与 NRF24/ToF 实测：新板重新打板后按 `docs/软件配置方案.md` 第 6 节实测 NRF24 收发与 ToF 距离；车端遥控模式、ACK payload 遥测与遥控器 `code/` 驱动待实现（见 `docs/遥控器方案.md`）
+7. 新板（方案 A）打板与 NRF24/ToF 实测：新板重新打板后按 `docs/软件配置方案.md` 第 6 节实测 NRF24 收发与 ToF 距离；车端遥控模式、ACK payload 遥测与遥控器整机联调待实现（遥控器端首版固件已完成，见 `docs/遥控器方案.md`）
 
 已确认范围：屏幕与按键只在非运行态使用（不做运行期仪表盘与运行期按键）；速度环参数不使用菜单调参（只改 `app_params.c` 默认值）；圆环/坡道元素识别与处理、电磁幅值有效性判据、自动停车、接近开关驱动延后。
 
@@ -172,10 +175,11 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | 未接/未用 | PA9/PA10（无 UART，调试走 SWD/OLED）、PA15、PB3、PB4、PB7、PC13–PC15 未配置；无蜂鸣器；LED1/LED2 为 TP4057 充电指示 |
 
 - **PA/LNA 控制**：AT2401C 的 RXEN 由 CE 经 R13 1 kΩ / R12 10 kΩ 分压驱动，TXEN 经 R10 1 kΩ 接 nRF24 VDD_PA/L2 节点，MCU 只控 CE（PB11）。
-- **首版功能与协议**（详见 `docs/遥控器方案.md`）：左摇杆 Y 油门（前进/后退）、左摇杆 X 差速、右摇杆 X 原地自转；各轴归一化 ±1、死区 ±0.05，`r_L = clamp(yt+xt+xr)`、`r_R = clamp(yt−xt−xr)`，目标 = 比例 × 速度上限（默认 0.50 m/s，按键 50 mm/s 步进，范围 0–1800 mm/s）；K1/K2 速度上限 ±，K12（右摇杆按下）急停锁存/解除；OLED 显示上限、目标、遥测实际速度与 ToF 距离；上行控制帧 50 Hz、下行遥测走 nRF24 ACK payload（32 字节静态负载，magic 0x52/version 0x01/type 0x01 控制、0x02 遥测，CRC-16/CCITT-FALSE，小端，速度单位 mm/s）。
+- **首版功能与协议**（详见 `docs/遥控器方案.md`）：左摇杆 Y 直线油门（前进/后退）、左摇杆 X 转向（极坐标混控：圆形限幅，斜推 = 斜前方行进，外轮保持油门、内轮乘 (1−|xt|) 减速不反转，横向剩余转原地转）、右摇杆 X 原地自转叠加；各轴按实测端点归一化 ±1、死区仅中心 ±0.05（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX` 待装板标定），目标 = 比例 × 速度上限（默认 0.50 m/s，按键 50 mm/s 步进，范围 0–1800 mm/s）；K5/K6 速度上限 ±，K12（右摇杆按下）急停锁存/解除；OLED 5 行显示状态/上限/目标/遥测实际速度/ToF；上行控制帧 50 Hz、下行遥测走 nRF24 ACK payload（32 字节静态负载，magic 0x52/version 0x01/type 0x01 控制、0x02 遥测，CRC-16/CCITT-FALSE，小端，速度单位 mm/s）。
 - **无线参数匹配车端 `four-wheel-drive_electromagnetic_car/code/nrf24.h`**：`RF_CH=76`（2476 MHz）、1 Mbps / 0 dBm（`RF_SETUP=0x06`）、5 字节地址 `{0x43,0x41,0x52,0x30,0x31}`（"CAR01"，发射端 `TX_ADDR` 与 `RX_ADDR_P0` 都写）、32 字节静态负载（`RX_PW_P0=32`、`DYNPD=0`）、Pipe0 自动应答（`EN_AA=0x01`）、2 字节 CRC；上下行 32 字节帧格式见 `docs/遥控器方案.md` 第 9 节。
-- **构建**：`D:/keil5/UV4/UV4.exe -b "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/remote-controller/MDK-ARM/remote-controller.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build_remote.log"`（在项目根目录执行，`-r` 全量重建）；2026-12-24 全量构建 0 Error / 0 Warning（Code=8660 B、RO=312 B、RW=12 B、ZI=1932 B，ROM ≈8.8 KB / 64 KB，RAM ≈1.9 KB / 20 KB）；Keil 为 AC6 V6.24、CMSIS_AGDI（DAP-Link）、`STM32F10x_128.FLM`，输出 `remote-controller/MDK-ARM/remote-controller/remote-controller.hex`。
-- **状态**：仅 CubeMX 生成骨架（`Core/`），`code/` 驱动未建；首版功能与上下行协议已定稿（`docs/遥控器方案.md`）；`main()` 尚未调用 `HAL_ADCEx_Calibration_Start(&hadc1)` 与 `HAL_ADC_Start_DMA(&hadc1, (uint32_t *)adc_buf, 4)`；PB11/PB12 输出速度当前 Low（可改 High）；车端遥控模式与 ACK payload 遥测待实现。
+- **构建**：`D:/keil5/UV4/UV4.exe -b "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/remote-controller/MDK-ARM/remote-controller.uvprojx" -j0 -o "D:/project/STM32/Level2Project-Electromagnetic_Line-following_4WD_Car/.tmp/keil_build_remote.log"`（在项目根目录执行，`-r` 全量重建）；2026-12-25 全量构建 0 Error / 0 Warning（Code=29904 B、RO=3872 B、RW=12 B、ZI=3052 B，ROM ≈33.0 KB / 64 KB，RAM ≈3.0 KB / 20 KB）；Keil 为 AC6 V6.24、CMSIS_AGDI（DAP-Link）、`STM32F10x_128.FLM`，输出 `remote-controller/MDK-ARM/remote-controller/remote-controller.hex`；`.clangd` / `compile_flags.txt` 由 `keil-clangd-setup` 生成（Cortex-M3、无 FPU、含 `code` 路径）；CubeMX 重新生成后核对 Keil 选项、`code` 组与 `../code` IncludePath；SWD 烧录/调试用 CMSIS-DAP Max Clock **1 MHz**（实测 10 MHz 读回非法 IDCODE `0x13200467` 显示 Unknown device，1 MHz 正常识别 `0x1BA01477`）。
+- **固件**：`code/` 8 个模块（`headline`/`oled_font`/`oled`/`key`/`joystick`/`proto`/`nrf24`/`app`）已挂入 Keil `code` 组，`main.c` USER CODE 区调用 `app_init()`/`app_main()`；主循环无中断、`HAL_GetTick` 时间片：10 ms（按键/摇杆/状态机/目标/外设重试/OLED 发 1 页）、20 ms（组帧 + NRF24 PTX 发送 + ACK 遥测解析，50 Hz）、100 ms（重建显示，10 Hz，8 页约 80 ms 刷完）。OLED 为 SSD1306 1024 B 页格式帧缓冲，5 行（y=0/13/26/39/52），ASCII 7×12 + 16 个汉字 12×12（`tools/gen_font.py` 生成 `oled_font.c`）；显示优先级 急停 > 失联 > 摇杆回中 > 正常。失联判据：500 ms 无硬件 ACK（TX_DS），遥测单独 500 ms 新鲜度；发送目标在 ARM=0、ESTOP=1 或失联时强制 0（OLED 目标行显示本地摇杆合成值，失联不影响刷新与上限调节）；上电/急停解除需摇杆回中（`JOYSTICK_SIGN_*` 与每轴端点 `JOYSTICK_*_RAW_MIN/MAX` 待装板标定；死区仅中心 ±0.05，外围无死区）；OLED/NRF24 初始化失败不阻塞、每 1 s 重试；协议帧与 CRC-16/CCITT-FALSE 已用主机测试对照 `docs/遥控器方案.md` 9.4 示例帧验证通过。
+- **状态**：遥控器端首版固件已完成（细节见 `docs/遥控器方案.md` 12.3/12.4）；遥控器板已实机烧录验证 OLED 显示、摇杆与按键交互（SWD 1 MHz）；PB11/PB12 输出速度当前 Low（SPI 边沿不足可改 High）；待做：摇杆符号与每轴端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、按键丝印核对、NRF24 PTX 收发与 ACK payload 实测、车端遥控模式、ACK payload 遥测（车端 `nrf24.c` 扩展 + ToF 遥测）与整机联调。
 
 ## 参考
 

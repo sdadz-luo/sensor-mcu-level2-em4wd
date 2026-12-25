@@ -9,7 +9,7 @@
 - **已就绪未接入**：`nrf24`（NRF24L01+ PRX 接收）与 `tof`（VL53L3CX）驱动已编译进工程，尚未被 `app.c` 调用（车端遥控模式与 ACK payload 遥测待实现）。
 - **待整定/实测**：`g_app_params` 默认速度/转向增益/转向差速限幅为 0，装车标定（方向表 `motor.c`/`encoder.c`、左右归属 `ctrl.c`）与实车整定待做；核心板桌面驱动实测通过（USART1 收发、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；新板（方案 A）待重新打板与整机实测，旧板 v0.37 已开板（屏在同一组引脚可正常使用，无 NRF24/ToF 接口）。
 - **范围约定（延后项）**：屏幕与按键只在非运行态使用（运行期关屏，不做运行期仪表盘与按键）；速度环参数与转向 `err_limit/out_limit/dead` 不进菜单/Flash，只改 `app_params.c` 默认值；圆环/坡道识别、电磁幅值有效性判据、自动停车、接近开关驱动延后。
-- **遥控器工程**：CubeMX 配置完成并全量构建 0 Error / 0 Warning（ROM ≈8.8 KB / 64 KB）；`code/` 驱动与发射协议待实现（见 `docs/遥控器方案.md`）。
+- **遥控器工程**：遥控器端首版固件已实现（`code/` 8 个模块：OLED 显示、摇杆 ADC、12 键扫描、NRF24 PTX + ACK payload 读取、32 字节协议帧编解码、主循环 10/20/100 ms 时间片与急停/失联状态机），2026-12-25 全量构建 0 Error / 0 Warning（ROM ≈33.0 KB / 64 KB，RAM ≈3.0 KB / 20 KB）；协议与 CRC 主机测试对照 `docs/遥控器方案.md` 9.4 示例帧通过；遥控器板已实机烧录验证 OLED 显示、摇杆与按键交互（SWD 1 MHz）；车端遥控模式与 ACK payload 遥测待实现，整机联调待做（见 `docs/遥控器方案.md`）。
 
 ## 文档索引
 
@@ -46,7 +46,10 @@ docs/                                      # 项目文档
 four-wheel-drive_electromagnetic_car/      # CubeMX 工程（Core 生成代码 / code 用户模块 / Drivers / MDK-ARM）
 remote-controller/                         # 遥控器 CubeMX 工程（STM32F103C8T6）
 ├── remote-controller.ioc                  # CubeMX 配置（引脚/时钟/外设）
+├── .clangd / compile_flags.txt            # clangd 配置（keil-clangd-setup 生成，勿删）
 ├── Core/Src|Inc/                          # CubeMX 生成代码
+├── code/                                  # 用户模块（headline/oled_font/oled/key/joystick/proto/nrf24/app）
+├── tools/gen_font.py                      # OLED 点阵字库生成脚本
 ├── Drivers/                               # HAL 库与 CMSIS（勿改）
 └── MDK-ARM/                               # Keil 工程 remote-controller.uvprojx
 龙哥开源/                                  # 课程参考实现（gitignore，不入库）
