@@ -3,7 +3,8 @@
 
 /**
   * @file    ctrl.h
-  * @brief   控制层：四轮增量式速度 PID（5 ms）+ 双PD 转向（10 ms）+ 元素状态机与保护
+  * @brief   控制层：统一目标斜坡与四轮增量式速度 PID（5 ms，循迹/遥控/定距跟随共用）
+  *          + 双PD 转向与元素状态机（10 ms，仅循迹）+ 保护
   *          速度统一为真实速度 m/s（float，内部不舍入）；参数取自 g_app_params
   *          （默认值定义在 app_params.c 的 APP_DEFAULT_* 宏）
   * @author  sdadz-luo
@@ -36,12 +37,14 @@ typedef struct
     float element_angle_deg; /* 元素段陀螺 z 轴累计转角（deg，仅大偏差/圆环状态累计） */
 } CtrlDebug;
 
-/* 初始化控制状态并按 g_app_params 当前值载入两环增益/限幅与基础目标；
-   app_init 与每次菜单退出进入运行态前调用（清零 PID/起步/失效状态并吸收菜单新参数） */
+/* 初始化控制状态并按 g_app_params 当前值载入两环增益/限幅与循迹基础目标；
+   app_init 与每次进入运行态前调用（清零 PID/起步/失效状态并吸收菜单新参数）；
+   非循迹模式由 app_enter_mode 随后调用 ctrl_set_external_target(0,0) 清零目标 */
 void ctrl_init(void);
 
-/* 5 ms 调用（仅运行态）：基础速度按起步/运行加速/减速三档物理加速度（m/s²）步进，
-   叠加转向差速 Δv（m/s），四轮增量式 PID 以编码器真实速度（m/s）为反馈，
+/* 5 ms 调用（运行态统一入口，循迹/遥控/定距跟随共用）：左右目标按起步/运行加速/
+   减速三档物理加速度（m/s²）步进（支持正负目标与过零换向），叠加转向差速 Δv
+   （仅循迹非零、即时叠加不经过斜坡），四轮增量式 PID 以编码器真实速度（m/s）为反馈，
    输出直接作 PWM 比较值（±12750=85%） */
 void ctrl_speed_update(void);
 
@@ -53,13 +56,10 @@ void ctrl_speed_update(void);
    IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
 
-/* 外部目标模式（遥控/定距跟随）：设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。
-   主循环调用，与 TIM6 中断共享，内部短临界区保护；转向环在外部目标模式下不运行 */
+/* 外部目标（遥控/定距跟随）设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。
+   主循环/TIM6 定距拍调用，与 TIM6 共享统一目标状态，内部短临界区保护；
+   循迹模式的目标由元素状态机内部写入，转向环只在循迹运行 */
 void ctrl_set_external_target(float left_mps, float right_mps);
-
-/* 5 ms 调用（仅外部目标模式 APP_MODE_REMOTE / APP_MODE_HOLD）：左右侧目标按加速度
-   斜坡步进后送入四轮增量式速度 PID（与循迹共用同一组 PID 与输出限幅） */
-void ctrl_speed_update_external(void);
 
 /* 拷贝诊断快照（内部短临界区，保证来自同一控制拍） */
 void ctrl_get_debug(CtrlDebug *out);

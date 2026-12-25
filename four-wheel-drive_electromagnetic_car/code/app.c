@@ -468,6 +468,12 @@ static void app_enter_mode(AppMode mode)
     }
 
     ctrl_init();
+    if (mode != APP_MODE_TRACK)
+    {
+        /* 统一目标状态：非循迹模式从零目标起步（避免沿用 ctrl_init 写入的循迹基础目标），
+           由遥控安全门或定距跟随位置环随后写入目标 */
+        ctrl_set_external_target(0.0f, 0.0f);
+    }
 
     s_remote_frame_seen = false;
     memset(&s_remote_ctrl, 0, sizeof(s_remote_ctrl));
