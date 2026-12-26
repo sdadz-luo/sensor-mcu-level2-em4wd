@@ -39,13 +39,13 @@
 
 /* 电磁幅值有效性判据（em_track）：不进菜单/Flash，只改此处默认值；
    总幅值下限 2000（四通道合计，约平均 0.025 V/通道），饱和阈值对应 16 位 ADC 满量程 65535；
-   循迹对（左右向 CH0+CH3）幅值低于下限时 err 也置 0；装车后按实测标定 */
+   循迹对（左右向 CH1+CH2）幅值低于下限时 err 也置 0；装车后按实测标定 */
 #define APP_DEFAULT_EM_SUM_MIN             2000.0f /* 四通道总幅值下限（ADC 计数） */
 #define APP_DEFAULT_EM_ADC_SAT_THRESHOLD   65000U  /* 单通道饱和阈值（ADC 计数） */
 
 /* 赛道元素检测（ctrl，方案 C 线圈布局：左右向对给 err，前后向对给元素对占比）：不进菜单/Flash，
    只改此处默认值；阈值/拍数/角度初值，装车后按实测 err、element_ratio、陀螺转角与 VOFA 波形标定 */
-#define APP_DEFAULT_CURVE_ERR_ENTER        0.15f  /* |err| 达到则进普通弯道（左右向对差比和） */
+#define APP_DEFAULT_CURVE_ERR_ENTER        0.15f  /* |err| 达到则进普通弯道（左右向对差比和；中间 ±22 mm 对最大 |err|≈0.28，待实车重标） */
 #define APP_DEFAULT_CURVE_ERR_EXIT         0.10f  /* |err| 低于则回直道（迟滞带） */
 #define APP_DEFAULT_ELEMENT_ENTER_RATIO    0.30f  /* 元素对占比达到则进元素候选（直角弯/圆环） */
 #define APP_DEFAULT_ELEMENT_EXIT_RATIO     0.15f  /* 元素对占比回落到此以下则元素候选结束（迟滞带） */

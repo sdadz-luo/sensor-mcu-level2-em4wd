@@ -30,13 +30,13 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
 
 /* ---- 赛道元素检测（10 ms 拍，方案 C 线圈布局）----
    阈值/拍数/角度取自 g_app_params（app_params.c 的 APP_DEFAULT_* 默认值，不进菜单/Flash），
-   装车后按实测标定。左右向对给循迹 err（单调不反号），前后向对给元素占比 element_ratio
+   装车后按实测标定。左右向对给循迹 err（不反号；中间对 ±22 mm 单调区约 ±7.8 cm），前后向对给元素占比 element_ratio
    （直道≈0，横过车道的导线靠近时增大）：
    直道 ⇄ 普通弯道按 |err| 迟滞分级；
    element_ratio ≥ element_enter_ratio 连续确认进入 TRACK_SHARP_TURN（直角弯与圆环共用候选，
    降速至 turn_speed_mps）：候选持续够久或陀螺累计转角达标 = 升格 TRACK_ROUNDABOUT，
    element_ratio 回落到 element_exit_ratio 以下 = 元素结束（直角弯通过），按当前 |err| 回直道/弯道；
-   圆环内累计转角接近一圈且误差回落 = 出环。左右向对 err 无零点折返/反号，环内不做方向锁定 */
+   圆环内累计转角接近一圈且误差回落 = 出环。左右向对 err 不反号（单调区有限），环内不做方向锁定 */
 #define CTRL_STEER_TICK_S 0.01f /* 转向/元素环周期 10 ms，用于转角积分 */
 
 /* ---- 陀螺轴 ---- */
@@ -540,7 +540,7 @@ void ctrl_steer_update(void)
     err = em.error;
     ctrl_update_element(err, em.element_ratio, gyro_z_dps);
 
-    /* 左右向对 err 单调不反号：环内/元素段与直道同样直接用 err 送双PD，不做方向锁定 */
+    /* 左右向对 err 不反号（中间对 ±22 mm 单调区约 ±7.8 cm）：环内/元素段与直道同样直接用 err 送双PD，不做方向锁定 */
     steer_calc_mps = pid_dual_calc(&s_steer_pid, err, gyro_z_dps);
     /* 差速直接使用 m/s 浮点值，不舍入：左右轮目标 = 斜坡后左右目标 ± 差速 Δv */
     s_steer_diff_mps = steer_calc_mps;

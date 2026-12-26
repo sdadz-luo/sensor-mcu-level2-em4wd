@@ -77,25 +77,25 @@
   <text x="470" y="546" text-anchor="middle" font-size="11" fill="#1d4ed8">180 宽 × 130 长，加筋固定</text>
 
   <!-- 4 个线圈（俯视：横躺，40×40 方块 + 铁棒条示轴线方向） -->
-  <!-- 左右向：CH0 左（中心 340）、CH3 右（中心 600），铁棒横条 -->
+  <!-- 前后向：CH0 左外（中心 340）、CH3 右外（中心 600），铁棒竖条 -->
   <rect x="300" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
-  <rect x="300" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <rect x="326" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
   <rect x="560" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
-  <rect x="560" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
-  <!-- 前后向：CH1 左（中心 426）、CH2 右（中心 514），铁棒竖条 -->
+  <rect x="586" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <!-- 左右向：CH1 左中（中心 426）、CH2 右中（中心 514），铁棒横条 -->
   <rect x="386" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
-  <rect x="412" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <rect x="386" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
   <rect x="474" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
-  <rect x="500" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <rect x="474" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
 
   <!-- 通道标注 -->
-  <text class="ch" x="340" y="432">左·左右向</text>
+  <text class="ch" x="340" y="432">左外·前后向</text>
   <text class="ch2" x="340" y="448">CH0 · PA2</text>
-  <text class="ch" x="426" y="432">左·前后向</text>
+  <text class="ch" x="426" y="432">左中·左右向</text>
   <text class="ch2" x="426" y="448">CH1 · PA3</text>
-  <text class="ch" x="514" y="432">右·前后向</text>
+  <text class="ch" x="514" y="432">右中·左右向</text>
   <text class="ch2" x="514" y="448">CH2 · PA4</text>
-  <text class="ch" x="600" y="432">右·左右向</text>
+  <text class="ch" x="600" y="432">右外·前后向</text>
   <text class="ch2" x="600" y="448">CH3 · PA5</text>
 
   <!-- 尺寸：总宽 170 -->
@@ -136,11 +136,11 @@
   <!-- 朝向与分工说明框 -->
   <rect x="740" y="286" width="212" height="244" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
   <text x="754" y="312" font-size="12.5" font-weight="700" fill="#166534">方案 C 朝向与分工</text>
-  <text x="754" y="338" font-size="11.5" font-weight="700" fill="#166534">• 左右向 ×2（外侧）</text>
-  <text x="768" y="358" font-size="11.5" fill="#166534">CH0 左 / CH3 右 → 循迹</text>
+  <text x="754" y="338" font-size="11.5" font-weight="700" fill="#166534">• 左右向 ×2（中间/内侧）</text>
+  <text x="768" y="358" font-size="11.5" fill="#166534">CH1 左中 / CH2 右中 → 循迹</text>
   <text x="768" y="376" font-size="11.5" fill="#166534">轴线沿左右（水平）</text>
-  <text x="754" y="402" font-size="11.5" font-weight="700" fill="#166534">• 前后向 ×2（内侧）</text>
-  <text x="768" y="422" font-size="11.5" fill="#166534">CH1 左 / CH2 右 → 元素</text>
+  <text x="754" y="402" font-size="11.5" font-weight="700" fill="#166534">• 前后向 ×2（外侧）</text>
+  <text x="768" y="422" font-size="11.5" fill="#166534">CH0 左外 / CH3 右外 → 元素</text>
   <text x="768" y="440" font-size="11.5" fill="#166534">轴线沿前后（水平）</text>
   <text x="754" y="466" font-size="11.5" fill="#166534">• 四个全部横躺，无竖放</text>
   <text x="754" y="488" font-size="11.5" fill="#166534">• 底面同高 ±1 mm</text>
@@ -158,7 +158,7 @@
   <rect x="1080" y="258" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
   <line x1="1064" y1="272" x2="1176" y2="272" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" marker-start="url(#arrRedStart)" marker-end="url(#arrRedEnd)"/>
   <text x="1120" y="338" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">左右向 ×2（循迹）</text>
-  <text x="1120" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左 CH0·PA2 ｜ 右 CH3·PA5</text>
+  <text x="1120" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左中 CH1·PA3 ｜ 右中 CH2·PA4</text>
   <text x="1120" y="380" text-anchor="middle" font-size="11.5" fill="#334155">轴线沿车体左右（水平）</text>
   <text x="1120" y="400" text-anchor="middle" font-size="11.5" fill="#334155">感应 B_x → 差比和单调、不反号</text>
 
@@ -167,7 +167,7 @@
   <rect x="1386" y="232" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
   <line x1="1400" y1="216" x2="1400" y2="328" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" marker-start="url(#arrRedStart)" marker-end="url(#arrRedEnd)"/>
   <text x="1400" y="338" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">前后向 ×2（元素预判）</text>
-  <text x="1400" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左 CH1·PA3 ｜ 右 CH2·PA4</text>
+  <text x="1400" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左外 CH0·PA2 ｜ 右外 CH3·PA5</text>
   <text x="1400" y="380" text-anchor="middle" font-size="11.5" fill="#334155">轴线沿车体前后（水平）</text>
   <text x="1400" y="400" text-anchor="middle" font-size="11.5" fill="#334155">感应 B_y → 直道 ≈0，横线提前响应</text>
 
@@ -198,10 +198,10 @@
   <text x="1392" y="882" font-size="11.5" fill="#475569">前轮 65 mm</text>
   <text x="1392" y="900" font-size="11.5" fill="#475569">前轴 = 前电机轴心</text>
 
-  <!-- 线圈排（侧视：中间前后向线圈为矩形，铁棒沿前后；左右向同高同排） -->
+  <!-- 线圈排（侧视：中间左右向线圈为矩形，铁棒沿左右；前后向同高同排） -->
   <rect x="1082" y="788" width="64" height="64" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
   <rect x="1082" y="809" width="64" height="22" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
-  <text x="1114" y="778" text-anchor="middle" font-size="11.5" fill="#1d4ed8">线圈排侧视（中间 = 前后向）</text>
+  <text x="1114" y="778" text-anchor="middle" font-size="11.5" fill="#1d4ed8">线圈排侧视（中间 = 左右向）</text>
 
   <!-- 竖向尺寸：下端离地 -->
   <line class="ext" x1="1082" y1="852" x2="1038" y2="852"/>
@@ -232,14 +232,14 @@
   <!-- 朝向与高度说明框 -->
   <rect x="1010" y="964" width="410" height="98" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
   <text x="1026" y="988" font-size="12.5" font-weight="700" fill="#166534">四个线圈全部横躺（轴线水平，没有竖放）</text>
-  <text x="1026" y="1010" font-size="12" fill="#166534">左右向（外，CH0/CH3）→ 循迹；前后向（中，CH1/CH2）→ 元素</text>
+  <text x="1026" y="1010" font-size="12" fill="#166534">左右向（中，CH1/CH2）→ 循迹；前后向（外，CH0/CH3）→ 元素</text>
   <text x="1026" y="1032" font-size="12" fill="#166534">轴线离地 = 下端离地 + 20 mm → 70–80 mm（有效高度 h）</text>
   <text x="1026" y="1054" font-size="12" fill="#166534">底面同高 ±1 mm；轴线装歪 = 左右不对称 → 标定跑偏</text>
 
   <!-- ===================== 底部要点 ===================== -->
   <text x="48" y="1100" font-size="12.5" fill="#334155">① 离车模：线圈排中心在底板前端向前 90–120 mm（推荐 105；≈ 前轴前 120–150 mm，最前端距前轴 ≤165 mm）</text>
   <text x="48" y="1124" font-size="12.5" fill="#334155">② 离地面：线圈下端离地 50–60 mm（上限 80）→ 横躺轴线离地（有效高度 h）= 70–80 mm；四个底面同高 ±1 mm</text>
-  <text x="48" y="1148" font-size="12.5" fill="#334155">③ 左右向一对（CH0 左 / CH3 右）：中心 ±65，间距 130，轴线沿车体左右 → 循迹（差比和单调、不反号）</text>
-  <text x="48" y="1172" font-size="12.5" fill="#334155">④ 前后向一对（CH1 左 / CH2 右）：中心 ±22，间距 44，轴线沿车体前后 → 元素（直道 ≈0，横线提前响应）</text>
+  <text x="48" y="1148" font-size="12.5" fill="#334155">③ 左右向一对（CH1 左中 / CH2 右中）：中心 ±22，间距 44，轴线沿车体左右 → 循迹（差比和不反号，单调区约 ±7.8 cm）</text>
+  <text x="48" y="1172" font-size="12.5" fill="#334155">④ 前后向一对（CH0 左外 / CH3 右外）：中心 ±65，间距 130，轴线沿车体前后 → 元素（直道 ≈0，横线提前响应）</text>
   <text x="48" y="1196" font-size="12.5" fill="#334155">⑤ 相邻中心距 43 / 44 / 43，总宽 170；四个全部横躺、左右对称；前伸安装板 180 宽 × 130 长，搭接 ≥20，加筋固定</text>
 </svg>

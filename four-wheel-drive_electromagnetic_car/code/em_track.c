@@ -141,7 +141,7 @@ void em_track_update(void)
 
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++) s_raw_adc[i] = raw[i];
 
-    /* 方案 C：循迹对 = 左右向一对（CH0 左 / CH3 右，感应 B_x）；元素对 = 前后向一对（CH1 左 / CH2 右，感应 B_y） */
+    /* 方案 C：循迹对 = 中间左右向一对（CH1 左中 / CH2 右中，感应 B_x）；元素对 = 外侧前后向一对（CH0 左外 / CH3 右外，感应 B_y） */
     track_left = (float)raw[EM_CH_TRACK_LEFT];
     track_right = (float)raw[EM_CH_TRACK_RIGHT];
     element_left = (float)raw[EM_CH_ELEMENT_LEFT];

@@ -87,7 +87,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | 编码器 FL（TIM5） / FR（TIM3） / BL（TIM4） / BR（TIM8） | PA0/PA1 / PA6/PA7 / PD12/PD13 / PC6/PC7 |
 | 电机 PWM ×4（TIM1，16 kHz） | PE9/PE11/PE13/PE14 |
 | 电机方向 ×8 / STBY | PD3–PD10 / PD11（两片 TB6612 并联） |
-| 电磁 ADC ×4（ADC1） | PA2/PA3/PA4/PA5（INP14/15/18/19；方案 C：CH0 左·左右向 PA2、CH1 左·前后向 PA3、CH2 右·前后向 PA4、CH3 右·左右向 PA5） |
+| 电磁 ADC ×4（ADC1） | PA2/PA3/PA4/PA5（INP14/15/18/19；方案 C：CH0 左外·前后向 PA2、CH1 左中·左右向 PA3、CH2 右中·左右向 PA4、CH3 右外·前后向 PA5） |
 | IMU963RA（SPI2，7.5 MHz） | PB12(CS)/PB13(SCK)/PB14(MISO)/PB15(MOSI) |
 | 调试串口 USART1（唯一，走核心板烧录口） | PA9(TX)/PA10(RX) |
 | 五向按键 | PE2–PE5（上/下/左/右，输入上拉） |
@@ -100,7 +100,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 - H17（1×6）1–6 = PA2 / LC_3V3 / GND / PA3 / PA4 / PA5，接 OPM4A V3.3 模块 P2 1:1（OUT1 / VCC / GND / OUT2 / OUT3 / OUT4）；LC_3V3 = 3V3 经 R5 10 Ω + C14/C8 10 µF + L3 磁珠 + C15 100 nF。
 - 编码器 3.3V 供电（PA7 仅 3.3V 耐受）；TB6612 每电机 1 路 PWM + 2 路方向 GPIO；PA13/PA14 走 SWD 不可占用，PA9/PA10 被烧录串口占用。
 - 方案 A 约束：SPI3 的 PC10–PC12 与核心板 TF 卡座共线（TF 卡禁用、不插卡）；ToF 模块 SCL/SDA 为 5V 域，经主板 I2C 电平转换接 PB10/PB11，XSHUT/GPIO1 为 3.3V 域（模块内 10k 上拉，主板不加下拉）；NRF24 仅 3.3V 供电。
-- 方案 C 线圈安装：外侧左右向一对 ±65 mm 做循迹（CH0/CH3）、内侧前后向一对 ±22 mm 做元素（CH1/CH2），4 个横躺、下端离地 50–60 mm、排中心在底板前端前 90–120 mm（`docs/图片/线圈安装图.svg`）。装车后核对通道接线与朝向。
+- 方案 C 线圈安装：中间（内侧）左右向一对 ±22 mm 做循迹（CH1/CH2）、外侧前后向一对 ±65 mm 做元素（CH0/CH3），4 个横躺、下端离地 50–60 mm、排中心在底板前端前 90–120 mm（`docs/图片/线圈安装图.svg`）。中间循迹对间距 44 mm，差比和单调区约 ±7.8 cm、最大 \|err\|≈0.28（h≈75 mm），阈值与转向增益须实车重标。装车后核对通道接线与朝向。
 - 物理位置与朝向装车后核对：FL/FR/BL/BR 为板级逻辑通道名；车轮正方向与 IMU 轴/符号按实车标定（方向表 `motor.c`/`encoder.c`，左右归属与陀螺轴下标 `ctrl.c`）。
 
 遥控器引脚（`remote-controller/`，原理图 `docs/原理图和尺寸图/遥控器原理图.pdf`）：
@@ -129,14 +129,14 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | `ips200pro.c` | SPI1 半双工只发送，30 MHz；每包前等 PB4 INT 高（300 ms 超时返回失败）；仅写接口 |
 | `motor.c` | `motor_set_pwm(MotorId, int32_t)` 带符号 CCR 整数比较值，内部限幅 ±12750（85%）；`s_motor_dir[4]` 方向表 |
 | `encoder.c` | `encoder_update()` / `encoder_get_delta()` / `encoder_get_speed_mps()`（m/s，不舍入）；`s_encoder_dir[4]` 方向表 |
-| `em_track.c` | 10 ms 采样（5 轮去极值平均）；方案 C 解算：`err=(CH0−CH3)/track_sum`、`element_ratio=(CH1+CH2)/sum`、`norm[4]`、`sum`/`track_sum`/`element_sum`；`em_track_get_features()` 临界区快照；有效性 = 采样链路完整 && 幅值判据（默认 `sum<2000` 或任一通道 `≥65000` 判无效）；不用 DMA |
+| `em_track.c` | 10 ms 采样（5 轮去极值平均）；方案 C 解算：`err=(CH1−CH2)/track_sum`（中间左右向对）、`element_ratio=(CH0+CH3)/sum`（外侧前后向对）、`norm[4]`、`sum`/`track_sum`/`element_sum`；`em_track_get_features()` 临界区快照；有效性 = 采样链路完整 && 幅值判据（默认 `sum<2000` 或任一通道 `≥65000` 判无效）；不用 DMA |
 | `pid.c` | 位置式 PID（`pid_pos_calc(err, d_measure)`，积分限幅/输出限幅/积分死区/抗饱和）/ 增量式 PID / 双 PD |
 | `ctrl.c` | 5 ms `ctrl_speed_update()`、10 ms `ctrl_steer_update()`（仅 TRACK）、元素状态机、`ctrl_step_base()` 三档斜坡、`ctrl_set_external_target()`（硬限幅 ±1.80 m/s）、`ctrl_get_debug()`；`s_wheel_side[4]` 左右归属 |
 | `app_params.c/.h` | `g_app_params` 唯一参数表，全字段默认值在 `app_params.c` 顶部 `APP_DEFAULT_*`；Flash 末尾 16 KB 追加日志（512 槽 × 32 B，version=4），只持久化两速度 + 转向 4 增益（菜单可调）；其余参数只改默认值重编译 |
 | `key.c` | 五向按键状态机（10 ms 周期；键值 0 上/1 下/2 左/3 右；仅菜单/IDLE 消费） |
 | `screen.c` | 启动页、阻塞菜单（主菜单 6 项：开始运行/模式选择/速度参数/转向环参数/传感器数据/系统·保存；模式选择子页：遥控模式/定距跟随/返回）、演示运行页（10 Hz）；`screen_menu()` 返回 `AppMode`；屏幕失败 `Error_Handler()` |
 | `uart.c` | USART1 115200 8N1 中断 + 环形缓冲（TX 512 B）只发送；空间不足整帧丢弃 |
-| `vofa.c` | JustFloat 8 通道 @100 Hz（运行态发送）：CH0–CH3 `norm[0..3]`（0 左·左右向、1 左·前后向、2 右·前后向、3 右·左右向）、CH4 `err`、CH5 `gyro_z_dps`、CH6 元素、CH7 元素累计转角 |
+| `vofa.c` | JustFloat 8 通道 @100 Hz（运行态发送）：CH0–CH3 `norm[0..3]`（0 左外·前后向、1 左中·左右向、2 右中·左右向、3 右外·前后向；元素占比 = norm[0]+norm[3]）、CH4 `err`、CH5 `gyro_z_dps`、CH6 元素、CH7 元素累计转角 |
 | `nrf24.c` | PRX（SPI3 7.5 MHz）：`nrf24_init()`/`data_ready()`/`read_payload()`/`flush_rx()`/`is_ready()`/`load_ack_payload()`；HAL 阻塞接口，仅主循环/菜单调用，不得进 TIM6 |
 | `tof.c` + `vl53l3cx/` | I2C2 ToF（VL53L3CX ULD）：`tof_init()`/`tof_read()`/`tof_is_ready()`；HAL 阻塞接口，仅主循环调用，不得进 TIM6 |
 | `proto.c/.h` | 32 字节帧编解码 + CRC-16/CCITT-FALSE |
