@@ -3,8 +3,9 @@
 
 /**
   * @file    pid.h
-  * @brief   PID 两种形式：增量式 / 双PD（源自知识库 模块/PID.md）
-  *          速度环用增量式 PID（5 ms 周期），转向环用双PD（10 ms 周期）
+  * @brief   PID 三种形式：位置式 / 增量式 / 双PD（源自知识库 模块/PID.md）
+  *          速度环用增量式 PID（5 ms 周期），转向环用双PD（10 ms 周期），
+  *          ToF 定距跟随位置环用位置式 PID（10 ms 周期）
   * @author  sdadz-luo
   *
   * 所有增益均按「每次调用」计，与调用周期绑定：换周期须换算，否则积分/微分强度会变。
@@ -19,6 +20,35 @@ static inline float pid_abs(float x)
     }
     return x;
 }
+
+/* ---------------- 位置式 PID（误差直接入参，与双PD 同型） ---------------- */
+typedef struct
+{
+    float kp;               /* 线性比例 */
+    float ki;               /* 积分 */
+    float kd;               /* 误差微分（作用于 err 差分） */
+    float kd2;              /* 测量值微分（独立输入 d_measure，与 kd 同按每次调用计） */
+    float i_limit;          /* 积分限幅（绝对值），<= 0 表示不限 */
+    float out_limit;        /* 输出限幅（对称），<= 0 表示不限；抗积分饱和依赖它生效 */
+    float dead;             /* 积分死区：|err| <= dead 时停止积分，<= 0 表示不启用 */
+    /* 内部状态 */
+    float err, err_last;
+    float integral;
+    float out;
+} pid_pos_t;
+
+void  pid_pos_init(pid_pos_t *p, float kp, float ki, float kd, float kd2,
+                   float i_limit, float out_limit, float dead);
+void  pid_pos_reset(pid_pos_t *p);
+
+/**
+ * @brief  位置式 PID 计算（输出直接为控制量，不累加）
+ * @param  p          实例
+ * @param  err        当前误差（正误差 → 正向输出；误差定义方向由调用者确定）
+ * @param  d_measure  独立的测量值微分/误差变化率输入（与 kd2 相乘，不使用时传 0）
+ * @return 控制量
+ */
+float pid_pos_calc(pid_pos_t *p, float err, float d_measure);
 
 /* ---------------- 增量式 PID ---------------- */
 typedef struct

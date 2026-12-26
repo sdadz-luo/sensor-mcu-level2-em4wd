@@ -478,6 +478,10 @@ static void app_enter_mode(AppMode mode)
     }
 
     ctrl_init();
+    if (mode == APP_MODE_HOLD)
+    {
+        tof_hold_init(); /* 重载 hold_* 参数并清位置环 PID 状态 */
+    }
     if (mode != APP_MODE_TRACK)
     {
         /* 统一目标状态：非循迹模式从零目标起步（避免沿用 ctrl_init 写入的循迹基础目标），
@@ -591,6 +595,7 @@ void app_init(void)
     em_track_init();
     imu963ra_init(); /* 失败不阻塞启动，控制环按陀螺 0 处理 */
     ctrl_init();
+    tof_hold_init(); /* 载入 hold_* 参数并清位置环 PID 状态 */
 
     now = HAL_GetTick();
     s_tof_update_ms = now;

@@ -211,6 +211,7 @@ static void ctrl_drive_wheels(float left_target_mps, float right_target_mps)
     {
         float target_mps;
         float feedback_mps = encoder_get_speed_mps((EncoderId)i);
+        float out_duty;
         int32_t pwm;
 
         if (s_wheel_side[i] == CTRL_SIDE_LEFT)
@@ -221,7 +222,9 @@ static void ctrl_drive_wheels(float left_target_mps, float right_target_mps)
         {
             target_mps = right_target_mps;
         }
-        pwm = (int32_t)pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
+        /* 速度 PID 输出为占空比比例（±speed_out_limit），乘 PWM 周期取整为 CCR 比较值 */
+        out_duty = pid_inc_calc(&s_speed_pid[i], target_mps, feedback_mps);
+        pwm = (int32_t)(out_duty * (float)MOTOR_PWM_PERIOD);
         motor_set_pwm((MotorId)i, pwm);
     }
 

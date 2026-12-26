@@ -19,15 +19,15 @@
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KI         0.0f     /* 速度环积分增益（按每次调用计） */
 #define APP_DEFAULT_SPEED_KD         0.0f     /* 速度环微分增益（按每次调用计） */
-#define APP_DEFAULT_SPEED_OUT_LIMIT  12750.0f /* 输出限幅：PWM 比较值（±12750 = 85% 占空比） */
+#define APP_DEFAULT_SPEED_OUT_LIMIT  0.85f /* 输出限幅：PWM 占空比比例（±0.85 = 85%；ctrl 乘 MOTOR_PWM_PERIOD 转 CCR，驱动硬限幅 85%） */
 #define APP_DEFAULT_SPEED_DEAD       0.0f     /* 误差死区（m/s），0 表示不启用 */
 
 #define APP_DEFAULT_STEER_KP         0.0f  /* 转向环线性比例 */
 #define APP_DEFAULT_STEER_KP2        0.0f  /* 转向环非线性比例（作用在 e*|e| 上） */
 #define APP_DEFAULT_STEER_KD         0.0f  /* 转向环误差微分 */
-#define APP_DEFAULT_STEER_KD2        0.0f  /* 转向环测量值微分（陀螺仪角速度） */
-#define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅：横偏天然在 [-1,1]，取 1.0 即不额外截断 */
-#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 差速限幅 Δv（m/s，对称），0 表示不限 */
+#define APP_DEFAULT_STEER_KD2        0.0f  /* 转向环测：横偏天然在 [-1,1]，取 1.0 即不额外截断 */
+#define APP_DEFAULT_STEER_OUT_LIMIT  0.0f /* 差速限幅 量值微分（陀螺仪角速度） */
+#define APP_DEFAULT_STEER_ERR_LIMIT  1.00f /* 误差限幅Δv（m/s，对称），0 表示不限 */
 #define APP_DEFAULT_STEER_DEAD       0.00f /* 转向误差死区（|err|≤dead 仅保留 kd2 阻尼），0 不启用 */
 
 /* 定距跟随（ToF 位置环演示）参数：不进菜单/Flash，只改此处默认值；量值待实车整定 */

@@ -30,7 +30,7 @@
 
 ## 三、当前状态
 
-- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-26 构建 0 Error / 0 Warning（Code=77284 B、RO=1280 B、RW=60 B、ZI=16320 B；ROM ≈76.8 KB / 128 KB = 60.0%，占 112 KB IROM 68.6%；RAM ≈16.0 KB / 1 MB）。
+- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-26 构建 0 Error / 0 Warning（Code=77732 B、RO=1280 B、RW=60 B、ZI=16368 B；ROM ≈77.2 KB / 128 KB = 60.3%，占 112 KB IROM 68.9%；RAM ≈16.0 KB / 1 MB）。
 - **已实现**：按键扫描、IPS200PRO 驱动与启动页、参数菜单与 Flash 追加日志（version=4）、USART1 + VOFA JustFloat 调试输出、IMU963RA 六轴、四路编码器真实速度 m/s、电磁四通道采样与方案 C 解算、TB6612 四路驱动、`ctrl` 控制层（四轮速度增量式 PID、双 PD 转向、直道/弯道/直角弯/圆环元素状态机、电磁失效降速、三档物理加速度斜坡）、运行模式状态机（IDLE/TRACK/REMOTE/HOLD）、NRF24 PRX + ACK payload 遥测、ToF 接入与定距跟随位置环 `tof_hold`。
 - **遥控器**：`remote-controller/`（STM32F103C8T6）首版固件完成，含 OLED 显示、多层菜单与模式请求、NRF24 PTX + ACK payload 读取；2026-12-26 全量构建 0 Error / 0 Warning（Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B，ROM ≈36.3 KB / 64 KB，RAM ≈3.0 KB / 20 KB）；协议与 CRC 主机测试对照 `docs/遥控器方案.md` 9.4 示例帧通过。
 - **实测**：核心板桌面驱动通过（USART1 发送、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；遥控器板实机验证 OLED、摇杆与按键交互（SWD 1 MHz）。
@@ -130,7 +130,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | `motor.c` | `motor_set_pwm(MotorId, int32_t)` 带符号 CCR 整数比较值，内部限幅 ±12750（85%）；`s_motor_dir[4]` 方向表 |
 | `encoder.c` | `encoder_update()` / `encoder_get_delta()` / `encoder_get_speed_mps()`（m/s，不舍入）；`s_encoder_dir[4]` 方向表 |
 | `em_track.c` | 10 ms 采样（5 轮去极值平均）；方案 C 解算：`err=(CH0−CH3)/track_sum`、`element_ratio=(CH1+CH2)/sum`、`norm[4]`、`sum`/`track_sum`/`element_sum`；`em_track_get_features()` 临界区快照；有效性 = 采样链路完整 && 幅值判据（默认 `sum<2000` 或任一通道 `≥65000` 判无效）；不用 DMA |
-| `pid.c` | 增量式 PID / 双 PD |
+| `pid.c` | 位置式 PID（`pid_pos_calc(err, d_measure)`，积分限幅/输出限幅/积分死区/抗饱和）/ 增量式 PID / 双 PD |
 | `ctrl.c` | 5 ms `ctrl_speed_update()`、10 ms `ctrl_steer_update()`（仅 TRACK）、元素状态机、`ctrl_step_base()` 三档斜坡、`ctrl_set_external_target()`（硬限幅 ±1.80 m/s）、`ctrl_get_debug()`；`s_wheel_side[4]` 左右归属 |
 | `app_params.c/.h` | `g_app_params` 唯一参数表，全字段默认值在 `app_params.c` 顶部 `APP_DEFAULT_*`；Flash 末尾 16 KB 追加日志（512 槽 × 32 B，version=4），只持久化两速度 + 转向 4 增益（菜单可调）；其余参数只改默认值重编译 |
 | `key.c` | 五向按键状态机（10 ms 周期；键值 0 上/1 下/2 左/3 右；仅菜单/IDLE 消费） |
@@ -140,11 +140,11 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | `nrf24.c` | PRX（SPI3 7.5 MHz）：`nrf24_init()`/`data_ready()`/`read_payload()`/`flush_rx()`/`is_ready()`/`load_ack_payload()`；HAL 阻塞接口，仅主循环/菜单调用，不得进 TIM6 |
 | `tof.c` + `vl53l3cx/` | I2C2 ToF（VL53L3CX ULD）：`tof_init()`/`tof_read()`/`tof_is_ready()`；HAL 阻塞接口，仅主循环调用，不得进 TIM6 |
 | `proto.c/.h` | 32 字节帧编解码 + CRC-16/CCITT-FALSE |
-| `tof_hold.c/.h` | 定距跟随纯函数 `tof_hold_update(valid, distance_mm, speed_mps)`，参数取 `g_app_params.hold_*` |
+| `tof_hold.c/.h` | 定距跟随位置环：`tof_hold_init()` 载入 `hold_*` 并复位；`tof_hold_update(valid, distance_mm, speed_mps)` 用位置式 PID `pid_pos_calc` 算车体速度目标（m/s） |
 
 **跨模块约定**：
 
-- **速度量纲**：所有速度用真实速度 m/s（float，计算不舍入）；菜单 0.01 m/s 步进、两位小数、下限 0 不设上限；PID 浮点输出取整为 int32_t PWM 比较值 ±12750 送 `motor_set_pwm()`。
+- **速度量纲**：所有速度用真实速度 m/s（float，计算不舍入）；菜单 0.01 m/s 步进、两位小数、下限 0 不设上限；速度 PID 输出为 PWM 占空比比例（默认限幅 ±0.85），乘 PWM 周期 15000 取整为 int32_t PWM 比较值 ±12750 送 `motor_set_pwm()`。
 - **方向与归属标定**：仅改 `motor.c` 的 `s_motor_dir[4]`、`encoder.c` 的 `s_encoder_dir[4]`、`ctrl.c` 的 `s_wheel_side[4]`；驱动内部生效，控制层不处理方向。
 - **目标斜坡**：三模式共用一组左右目标与 `ctrl_speed_update()`；`ctrl_step_base()` 按物理加速度步进——起步 1.0 m/s²（0.005 m/s/拍）、运行加速 2.05 m/s²（0.01025）、减速/过零换向 5.14 m/s²（0.0257），到位钳住；进入模式时 `s_launching` 置位。TRACK 基础目标由元素状态机写入（直道 `cruise_speed_mps`、弯道/直角弯/圆环 `turn_speed_mps`、失效 0）并即时叠加转向差速 Δv（不变斜坡）；REMOTE/HOLD 经 `ctrl_set_external_target()` 写左右目标，Δv=0。不设软件堵转判断。
 - **元素状态机**（`ctrl.c`，10 ms；默认值在 `APP_DEFAULT_*`，待实车标定）：`TRACK_STRAIGHT`(0) / `TRACK_CURVE`(1) / `TRACK_SHARP_TURN`(2) / `TRACK_ROUNDABOUT`(3)。直道/弯道按 `|err|` 迟滞（0.15 进 / 0.10 出，连续 5 拍）。`element_ratio` ≥ 0.30 连续 5 拍进候选 `TRACK_SHARP_TURN`（按 `turn_speed_mps`，累计陀螺 z 转角限幅 ±450°）；回落到 0.15 以下连续 5 拍结束，按 `|err|` 回直道/弯道；候选 ≥120 拍或累计转角 ≥150° 升格圆环；圆环内累计转角 ≥330° 且 `|err|≤0.10` 连续 5 拍出环回直道。快照无效时清 Δv 并复位双 PD，连续 10 拍（`em_invalid_stop_ticks`，100 ms）进入失效降速（基础目标 0）。`err` 单调不反号、无方向锁定。坡道识别与自动停车延后。
@@ -156,7 +156,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
   - 上行：flags（bit0 ARM / bit1 ESTOP）、6–7 速度上限 mm/s、8–9 左 / 10–11 右目标 mm/s、偏移 14 `mode_req`。
   - 下行：status（bit0 TOF_VALID / bit1 STOPPED / bit2 REMOTE_ACTIVE / bit3 TOF_READY）、6–9 左 / 10–13 右 / 14–17 平均速度 float m/s、18–19 ToF 距离（无效 0xFFFF）、20 目标数、偏移 21 `mode`（与 `AppMode` 数值一致）。
   - NRF24：`RF_CH=76`、1 Mbps / 0 dBm、地址 "CAR01"（`{0x43,0x41,0x52,0x30,0x31}`）、32 B 静态负载、2 B CRC、自动应答 + `EN_ACK_PAY`；遥测走 `nrf24_load_ack_payload()`（延迟一帧约 20 ms）。锚点：`docs/遥控器方案.md` 第 5、9 节。
-- **遥控/定距跟随**：主循环每 10 ms `app_radio_retry()`/`app_radio_poll()`/`app_tof_poll()`；`nrf24_init()`、`tof_init()` 失败不阻塞（NRF24 每 1 s 重试；ToF 仅 HOLD 模式每 1 s 重试）；ToF 缓存仅在菜单与 REMOTE/HOLD 轮询（临界区写，>200 ms 判无效），进入 TRACK 清缓存、循迹期间不轮询（遥测 ToF 报无效）；HOLD 的 `app_hold_control_tick()` 用缓存距离与四轮平均速度调用 `tof_hold_update()`（默认：目标 150 mm、死区 ±10 mm、kp 1.0、kd 0.2、限幅 0.30 m/s；死区内 0，远→前进/近→后退，阻尼只减弱不反向），写入左右同速外部目标；ToF 未就绪/无目标零目标。
+- **遥控/定距跟随**：主循环每 10 ms `app_radio_retry()`/`app_radio_poll()`/`app_tof_poll()`；`nrf24_init()`、`tof_init()` 失败不阻塞（NRF24 每 1 s 重试；ToF 仅 HOLD 模式每 1 s 重试）；ToF 缓存仅在菜单与 REMOTE/HOLD 轮询（临界区写，>200 ms 判无效），进入 TRACK 清缓存、循迹期间不轮询（遥测 ToF 报无效）；HOLD 的 `app_hold_control_tick()` 用缓存距离与四轮平均速度调用 `tof_hold_update()`（位置式 PID `pid_pos_calc`；默认：目标 150 mm、死区 ±10 mm、kp 1.0、kd 0.2、限幅 0.30 m/s；死区内 0 并复位 PID，远→前进/近→后退，阻尼只减弱不反向），写入左右同速外部目标；ToF 未就绪/无目标零目标；`app_init` 与进入 HOLD 时调 `tof_hold_init()`。
 - **中断约束**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 内不推进——TIM6 内不得调用依赖 SysTick 超时的 HAL 阻塞接口。ADC 用有界自旋等 EOC/EOS、IMU 用有界自旋（`IMU963RA_SPI_SPIN_LIMIT`）；`nrf24.c`、`tof.c` 用 HAL 阻塞接口（超时 10 ms / 100 ms），只在主循环调用。中断回调统一在用户模块实现，`stm32h7xx_it.c` 保持生成状态。
 - **参数**：菜单/Flash 只涉及 6 项（两速度 + 转向 KP/KP2/KD/KD2）；速度环全部参数、转向 `err_limit/out_limit/dead`、定距跟随 `hold_*`、元素阈值、电磁幅值阈值与失效拍数不进菜单/Flash，只改 `app_params.c` 的 `APP_DEFAULT_*`（字段/默认值/单位见 `docs/二级项目整体方案规划.md` 5.5）。Flash word 编程函数在 `.ramfunc`（AXI SRAM）；重新下载固件会擦除整个 128 KB Sector 0（含参数日志）。
 - **遥控器固件**（`remote-controller/code/`，细节见 `docs/遥控器方案.md` 第 6–8、12 节）：

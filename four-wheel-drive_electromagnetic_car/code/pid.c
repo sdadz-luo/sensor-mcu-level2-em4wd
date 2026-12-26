@@ -1,10 +1,76 @@
 /**
   * @file    pid.c
-  * @brief   PID 两种形式：增量式 / 双PD（源自知识库 模块/PID.md）
+  * @brief   PID 三种形式：位置式 / 增量式 / 双PD（源自知识库 模块/PID.md）
   * @author  sdadz-luo
   */
 
 #include "headline.h"
+
+/* ============================================================
+ *  位置式 PID
+ * ============================================================ */
+void pid_pos_init(pid_pos_t *p, float kp, float ki, float kd, float kd2,
+                  float i_limit, float out_limit, float dead)
+{
+    p->kp        = kp;
+    p->ki        = ki;
+    p->kd        = kd;
+    p->kd2       = kd2;
+    p->i_limit   = i_limit;
+    p->out_limit = out_limit;
+    p->dead      = dead;
+    pid_pos_reset(p);
+}
+
+void pid_pos_reset(pid_pos_t *p)
+{
+    p->err      = 0.0f;
+    p->err_last = 0.0f;
+    p->integral = 0.0f;
+    p->out      = 0.0f;
+}
+
+float pid_pos_calc(pid_pos_t *p, float err, float d_measure)
+{
+    float d_err;
+    float i_prev;
+
+    p->err_last = p->err;
+    p->err      = err;
+    d_err       = p->err - p->err_last;
+
+    /* 积分累加：死区内不累加，避免小误差下缓慢积到饱和 */
+    i_prev = p->integral;
+    if ((p->dead <= 0.0f) || (pid_abs(p->err) > p->dead)) {
+        p->integral += p->err;
+
+        if (p->i_limit > 0.0f) {
+            if (p->integral >  p->i_limit) p->integral =  p->i_limit;
+            if (p->integral < -p->i_limit) p->integral = -p->i_limit;
+        }
+    }
+
+    p->out = p->kp * p->err + p->ki * p->integral
+           + p->kd * d_err + p->kd2 * d_measure;
+
+    /* 抗积分饱和：输出已饱和且误差方向未反转时，回退本次积分。
+     * 缺这一步的话，饱和期间积分会持续累积，误差反向时要等很久才退得出饱和。
+     * 回退是「恢复累加前的值」而非「减去 err」：i_limit 生效时本拍可能只累加了
+     * 一部分甚至为 0，减 err 会把积分推到钳位值之外 */
+    if (p->out_limit > 0.0f) {
+        if (((p->out > p->out_limit) && (p->err > 0.0f)) ||
+            ((p->out < -p->out_limit) && (p->err < 0.0f))) {
+            p->integral = i_prev;
+            p->out = p->kp * p->err + p->ki * p->integral
+                   + p->kd * d_err + p->kd2 * d_measure;
+        }
+
+        if (p->out >  p->out_limit) p->out =  p->out_limit;
+        if (p->out < -p->out_limit) p->out = -p->out_limit;
+    }
+
+    return p->out;
+}
 
 /* ============================================================
  *  增量式 PID

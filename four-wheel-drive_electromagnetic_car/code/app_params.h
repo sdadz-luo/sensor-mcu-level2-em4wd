@@ -21,12 +21,13 @@ typedef struct
     float turn_speed_mps;   /* 弯道/直角弯/圆环速度（m/s） */
 
     /* 速度环：增量式 PID，5 ms 周期、按每次调用整定；误差单位 m/s，
-       输出限幅直接为 PWM 比较值 ±12750（85%），无独立积分限幅；
+       PID 输出为 PWM 占空比比例（0–1），输出限幅 ±0.85（85% 占空比），
+       ctrl 乘 PWM 周期转 CCR 比较值；无独立积分限幅；
        全部速度环参数不进菜单/Flash，只改 app_params.c 默认值 */
     float speed_kp;
     float speed_ki;
     float speed_kd;
-    float speed_out_limit; /* ±12750 对称限幅 */
+    float speed_out_limit; /* ±占空比对称限幅（0–1，0 不限） */
     float speed_dead;      /* 误差死区（m/s），≤0 不启用 */
 
     /* 转向环：双PD，10 ms 周期；kp/kp2/kd 作用在 err∈[-1,1]，kd2 作用在陀螺 dps；

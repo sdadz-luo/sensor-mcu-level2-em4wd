@@ -9,7 +9,7 @@
 ## 完成判据
 
 - `.ioc` 与生成代码一致，时钟树合法（SYSCLK 480 MHz、ADC 40 MHz、SPI123 60 MHz ≤200 MHz），无红色告警
-- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-26：车端 Code=77284 B、RO=1280 B、RW=60 B、ZI=16320 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
+- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-26：车端 Code=77732 B、RO=1280 B、RW=60 B、ZI=16368 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
 - 项目文档只保留当前有效口径，无旧值、无历史记录残留
 - 项目根目录三文件（`task_plan.md` / `findings.md` / `progress.md`）齐全并在阶段结束时更新
 
@@ -26,7 +26,7 @@
 | 2026-12-20 | 屏 INT 改接 PB4 握手与文档同步；桌面驱动测试收尾（62–63） | **Status:** complete |
 | 2026-12-24 | 移除堵转判断、消除三目运算、PWM 改整型；新建遥控器工程（`remote-controller/`），功能与上下行协议定稿，文档合并整理；遥控器端首版固件（8 模块、协议与主机测试、OLED 字库脚本、clangd、构建与文档同步）（64–72） | **Status:** complete |
 | 2026-12-25 | 遥控器按键调整（K5/K6 上限）与 SWD 1 MHz 实测；失联显示分离；摇杆端点标定与极坐标混控；车端三模式状态机、`proto`、`tof_hold`、ACK payload 遥测、菜单「模式选择」与演示页；遥控器多层菜单与模式请求；两端主机测试与构建；主板 PCB 工程检查与电磁调理改 OPM4A V3.3 模块（73–81） | **Status:** complete |
-| 2026-12-26 | 参数集中到 `app_params.c` 的 `APP_DEFAULT_*`；元素识别扩展与串口仅调试输出；协议 v2 遥测速度 float m/s；三模式共用统一目标斜坡与速度环；线圈方案 C（左右向循迹 + 前后向元素）；循迹期间停止轮询 ToF 并同步文档（82 及后续提交）；文档全面去重精简（CLAUDE/README/docs/三文件） | **Status:** complete |
+| 2026-12-26 | 参数集中到 `app_params.c` 的 `APP_DEFAULT_*`；元素识别扩展与串口仅调试输出；协议 v2 遥测速度 float m/s；三模式共用统一目标斜坡与速度环；线圈方案 C（左右向循迹 + 前后向元素）；循迹期间停止轮询 ToF 并同步文档（82 及后续提交）；文档全面去重精简（CLAUDE/README/docs/三文件）；速度环输出限幅改占空比比例 0.85（PID 输出乘 PWM 周期转 CCR）；位置式 PID 回迁 `pid.c`，定距跟随位置环改用 `pid_pos_calc` | **Status:** complete |
 | — | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
 | — | 装车标定与实车整定（方向/左右/线圈极性表、速度环与转向双PD 增益、元素阈值、`hold_*`） | **Status:** pending |
 
