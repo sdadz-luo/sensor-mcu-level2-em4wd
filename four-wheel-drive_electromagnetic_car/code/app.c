@@ -7,7 +7,6 @@
 
 #include "headline.h"
 
-#define APP_SYS_CLK_HZ       480000000U /* 系统时钟自检目标（HSE 25 MHz → PLL1） */
 #define APP_INPUT_PERIOD_MS  10U        /* 按键/无线轮询节拍（100 Hz；ToF 仅菜单与遥控/定距跟随轮询） */
 #define APP_DEBUG_PERIOD_MS  10U        /* VOFA 调试波形发送周期（100 Hz） */
 #define APP_SCREEN_PERIOD_MS 100U       /* 演示模式运行页刷新周期（10 Hz） */
@@ -63,21 +62,13 @@ static uint32_t s_last_screen_ms;
 static uint32_t s_last_nrf_retry_ms;
 static uint32_t s_last_tof_retry_ms;
 
-/* 有界格式化：错误或截断（超出 size）时把 buf 置空串，避免显示半截内容 */
 static void app_format(char *buf, size_t size, const char *fmt, ...)
 {
     va_list args;
-    int n;
-
-    if ((buf == NULL) || (size == 0U)) return;
 
     va_start(args, fmt);
-    n = vsnprintf(buf, size, fmt, args);
+    (void)vsnprintf(buf, size, fmt, args);
     va_end(args);
-    if ((n < 0) || ((size_t)n >= size))
-    {
-        buf[0] = '\0';
-    }
 }
 
 /* 速度 m/s → 带符号两位小数文本（屏幕运行页显示用，四舍五入） */
@@ -292,7 +283,6 @@ static AppModeCommand app_radio_poll(uint32_t now)
         ProtoControl control;
         AppModeCommand next_cmd;
 
-        if (!nrf24_data_ready()) break;
         if (!nrf24_read_payload(frame)) break;
         if (!proto_parse_control(frame, &control)) continue; /* 非法帧丢弃 */
 
@@ -348,9 +338,7 @@ static void app_screen_refresh(void)
     char speed_str[16];
     CtrlDebug dbg;
     uint32_t now = HAL_GetTick();
-    uint8_t i;
 
-    for (i = 0U; i < SCREEN_RUN_LINE_COUNT; i++) lines[i][0] = '\0';
     ctrl_get_debug(&dbg);
 
     if (g_app_mode == APP_MODE_REMOTE)
@@ -583,8 +571,6 @@ void app_init(void)
 
     app_params_init(); /* 先加载参数，供各模块初始化使用 */
     uart_init();
-
-    HAL_RCC_GetSysClockFreq();
 
     /* 屏幕为菜单入口：上电调用驱动显示启动页并进入参数菜单；
        菜单内屏幕发送/创建失败由 screen.c 直接进入 Error_Handler() */

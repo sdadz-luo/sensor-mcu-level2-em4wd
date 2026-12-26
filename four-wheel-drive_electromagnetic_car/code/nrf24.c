@@ -73,8 +73,6 @@ static bool nrf24_execute(uint8_t command, const uint8_t *tx_data,
     uint16_t i;
     bool ok;
 
-    if (length > NRF24_PAYLOAD_SIZE) return false;
-
     tx[0] = command;
     for (i = 0U; i < length; i++)
     {
@@ -87,7 +85,6 @@ static bool nrf24_execute(uint8_t command, const uint8_t *tx_data,
             tx[1U + i] = NRF24_CMD_NOP;
         }
     }
-    memset(rx, 0, sizeof(rx));
 
     HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_RESET);
     ok = nrf24_spi_transfer(tx, rx, (uint16_t)(1U + length));
@@ -186,7 +183,7 @@ bool nrf24_read_payload(uint8_t payload[NRF24_PAYLOAD_SIZE])
 {
     uint8_t buffer[NRF24_PAYLOAD_SIZE];
 
-    if (!s_nrf24_ready || (payload == NULL)) return false;
+    if (!s_nrf24_ready) return false;
     if (!nrf24_data_ready()) return false;
 
     if (!nrf24_execute(NRF24_CMD_R_RX_PAYLOAD, NULL, buffer, NRF24_PAYLOAD_SIZE))
@@ -210,7 +207,7 @@ void nrf24_flush_rx(void)
 
 bool nrf24_load_ack_payload(const uint8_t payload[NRF24_PAYLOAD_SIZE])
 {
-    if (!s_nrf24_ready || (payload == NULL)) return false;
+    if (!s_nrf24_ready) return false;
 
     /* 清掉尚未被 ACK 取走的旧载荷，保证下一次自动应答带最新遥测 */
     if (!nrf24_execute(NRF24_CMD_FLUSH_TX, NULL, NULL, 0U)) return false;

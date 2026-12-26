@@ -184,22 +184,8 @@ static void ctrl_update_measured_speed_debug(void)
             right_count++;
         }
     }
-    if (left_count > 0U)
-    {
-        s_ctrl_debug.left_speed_mps = left_sum / (float)left_count;
-    }
-    else
-    {
-        s_ctrl_debug.left_speed_mps = 0.0f;
-    }
-    if (right_count > 0U)
-    {
-        s_ctrl_debug.right_speed_mps = right_sum / (float)right_count;
-    }
-    else
-    {
-        s_ctrl_debug.right_speed_mps = 0.0f;
-    }
+    s_ctrl_debug.left_speed_mps = left_sum / (float)left_count;
+    s_ctrl_debug.right_speed_mps = right_sum / (float)right_count;
 }
 
 /* 按左右侧目标速度驱动四轮增量式 PID 并更新诊断快照（循迹/外部目标共用） */
@@ -435,7 +421,6 @@ void ctrl_init(void)
     ctrl_apply_element_speed(); /* 循迹基础目标：按元素与 g_app_params 当前值；
                                    非循迹模式由 app_enter_mode 随后清零目标 */
     s_ctrl_debug.track_element = (float)s_element;
-    s_ctrl_debug.element_angle_deg = 0.0f;
 }
 
 /* 5 ms 统一速度拍（循迹/遥控/定距跟随共用）：左右目标斜坡步进 → 叠加转向差速 → 四轮 PID */
@@ -496,18 +481,14 @@ void ctrl_steer_update(void)
     float err;
     float steer_calc_mps;
     EmTrackFeatures em;
+    float acc_g[3];
+    float gyro_dps[3];
 
     /* 双PD 增益/限幅/死区已在 ctrl_init() 从 g_app_params 载入，运行期不变；输出为 m/s */
     /* IMU 未就绪或读失败按 0 角速度继续（双PD 退化为误差 PD），不阻塞转向环 */
-    if (imu963ra_is_ready())
+    if (imu963ra_read(acc_g, gyro_dps))
     {
-        float acc_g[3];
-        float gyro_dps[3];
-
-        if (imu963ra_read(acc_g, gyro_dps))
-        {
-            gyro_z_dps = gyro_dps[CTRL_GYRO_Z_AXIS];
-        }
+        gyro_z_dps = gyro_dps[CTRL_GYRO_Z_AXIS];
     }
 
     /* 同一拍快照取横偏、元素对占比与有效性：采样链路不完整或幅值判据无效都按失效处理 */

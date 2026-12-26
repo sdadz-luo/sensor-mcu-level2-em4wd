@@ -56,8 +56,6 @@ bool uart_send_bytes(const uint8_t *data, uint16_t len)
     uint16_t new_head;
     uint32_t primask;
 
-    if (len == 0U) return true;
-
     /* ISR 只推进 tail，快照保守安全 */
     head = s_tx_head;
     tail = s_tx_tail;

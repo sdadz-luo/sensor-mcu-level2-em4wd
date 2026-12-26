@@ -87,37 +87,29 @@ static bool imu963ra_spi_wait_flag(uint32_t flag)
    不依赖 SysTick 超时，完成或异常后清标志并关闭 SPE */
 static bool imu963ra_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t length)
 {
-    uint16_t tx_index = 0U;
-    uint16_t rx_index = 0U;
+    uint16_t index = 0U;
     bool ok = true;
 
     MODIFY_REG(hspi2.Instance->CR2, SPI_CR2_TSIZE, length);
     __HAL_SPI_ENABLE(&hspi2);
     SET_BIT(hspi2.Instance->CR1, SPI_CR1_CSTART);
 
-    while (rx_index < length)
+    while (index < length)
     {
-        if ((tx_index < length) && imu963ra_spi_wait_flag(SPI_FLAG_TXP))
-        {
-            *((__IO uint8_t *)&hspi2.Instance->TXDR) = tx[tx_index];
-            tx_index++;
-        }
-        else
+        if (!imu963ra_spi_wait_flag(SPI_FLAG_TXP))
         {
             ok = false;
             break;
         }
+        *((__IO uint8_t *)&hspi2.Instance->TXDR) = tx[index];
 
-        if (imu963ra_spi_wait_flag(SPI_FLAG_RXP))
-        {
-            rx[rx_index] = *((__IO uint8_t *)&hspi2.Instance->RXDR);
-            rx_index++;
-        }
-        else
+        if (!imu963ra_spi_wait_flag(SPI_FLAG_RXP))
         {
             ok = false;
             break;
         }
+        rx[index] = *((__IO uint8_t *)&hspi2.Instance->RXDR);
+        index++;
     }
 
     if (ok && !imu963ra_spi_wait_flag(SPI_FLAG_EOT)) ok = false;

@@ -119,7 +119,7 @@ bool tof_read(TofResult *result)
     int16_t best = 0;
     bool found = false;
 
-    if (!s_tof_ready || (result == NULL)) return false;
+    if (!s_tof_ready) return false;
 
     memset(&raw, 0, sizeof(raw));
     if (VL53L3CX_GetDistance(&s_tof_object, &raw) != VL53L3CX_OK) return false;

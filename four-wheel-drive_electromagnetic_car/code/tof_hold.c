@@ -11,15 +11,11 @@ static pid_pos_t s_hold_pid;
 
 void tof_hold_init(void)
 {
-    float out_limit_mps = g_app_params.hold_max_speed_mps;
-
-    if (out_limit_mps < 0.0f) out_limit_mps = 0.0f;
-
     /* 位置环只用比例 + 测量值微分（编码器速度阻尼，避免对 ToF 距离差分）；
        ki/kd/i_limit/dead 置 0；限幅 <= 0 时外层直接输出 0，PID 不启用限幅 */
     pid_pos_init(&s_hold_pid,
                  g_app_params.hold_kp, 0.0f, 0.0f, g_app_params.hold_kd,
-                 0.0f, out_limit_mps, 0.0f);
+                 0.0f, g_app_params.hold_max_speed_mps, 0.0f);
 }
 
 float tof_hold_update(bool valid, int16_t distance_mm, float speed_mps)
@@ -41,7 +37,6 @@ float tof_hold_update(bool valid, int16_t distance_mm, float speed_mps)
     dead_mm = g_app_params.hold_dead_mm;
     limit_mps = g_app_params.hold_max_speed_mps;
     if (dead_mm < 0.0f) dead_mm = 0.0f;
-    if (limit_mps < 0.0f) limit_mps = 0.0f;
 
     /* 死区内输出 0 并清 PID 状态；死区外减去死区宽度，使输出在死区边界连续起步 */
     err_mm = (float)distance_mm - target_mm;
@@ -79,7 +74,5 @@ float tof_hold_update(bool valid, int16_t distance_mm, float speed_mps)
         if (out_mps > 0.0f) out_mps = 0.0f;
     }
 
-    if (out_mps > limit_mps) out_mps = limit_mps;
-    if (out_mps < -limit_mps) out_mps = -limit_mps;
     return out_mps;
 }

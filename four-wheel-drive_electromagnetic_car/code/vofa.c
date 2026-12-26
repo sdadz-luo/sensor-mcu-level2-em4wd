@@ -27,6 +27,5 @@ void vofa_send(const float *channels, uint8_t count)
     if (count > VOFA_MAX_CHANNELS) return; /* 超过栈缓冲上限 */
 
     frame_len = vofa_pack_frame(channels, count, frame);
-    if (uart_tx_free() < frame_len) return; /* 整帧放不下：丢弃以保持波形流无半帧 */
-    (void)uart_send_bytes(frame, frame_len);
+    (void)uart_send_bytes(frame, frame_len); /* 放不下整帧时由 uart 丢弃 */
 }

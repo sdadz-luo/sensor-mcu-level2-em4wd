@@ -218,8 +218,6 @@ bool em_track_get_features(EmTrackFeatures *out)
     uint8_t i;
     bool sample_valid;
 
-    if (out == NULL) return false;
-
     /* 与 TIM6 的 em_track_update 互斥，保证快照来自同一采样拍 */
     primask = __get_PRIMASK();
     __disable_irq();

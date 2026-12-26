@@ -30,7 +30,7 @@
 
 ## 三、当前状态
 
-- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-26 构建 0 Error / 0 Warning（Code=77732 B、RO=1280 B、RW=60 B、ZI=16368 B；ROM ≈77.2 KB / 128 KB = 60.3%，占 112 KB IROM 68.9%；RAM ≈16.0 KB / 1 MB）。
+- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-26 构建 0 Error / 0 Warning（Code=77540 B、RO=1280 B、RW=60 B、ZI=16368 B；ROM ≈77.0 KB / 128 KB = 60.2%，占 112 KB IROM 68.8%；RAM ≈16.0 KB / 1 MB）。
 - **已实现**：按键扫描、IPS200PRO 驱动与启动页、参数菜单与 Flash 追加日志（version=4）、USART1 + VOFA JustFloat 调试输出、IMU963RA 六轴、四路编码器真实速度 m/s、电磁四通道采样与方案 C 解算、TB6612 四路驱动、`ctrl` 控制层（四轮速度增量式 PID、双 PD 转向、直道/弯道/直角弯/圆环元素状态机、电磁失效降速、三档物理加速度斜坡）、运行模式状态机（IDLE/TRACK/REMOTE/HOLD）、NRF24 PRX + ACK payload 遥测、ToF 接入与定距跟随位置环 `tof_hold`。
 - **遥控器**：`remote-controller/`（STM32F103C8T6）首版固件完成，含 OLED 显示、多层菜单与模式请求、NRF24 PTX + ACK payload 读取；2026-12-26 全量构建 0 Error / 0 Warning（Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B，ROM ≈36.3 KB / 64 KB，RAM ≈3.0 KB / 20 KB）；协议与 CRC 主机测试对照 `docs/遥控器方案.md` 9.4 示例帧通过。
 - **实测**：核心板桌面驱动通过（USART1 发送、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；遥控器板实机验证 OLED、摇杆与按键交互（SWD 1 MHz）。
