@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1220" width="1600" height="1220" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Source Han Sans SC',sans-serif">
+  <defs>
+    <marker id="arrEnd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#475569"/>
+    </marker>
+    <marker id="arrStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 Z" fill="#475569"/>
+    </marker>
+    <marker id="arrRedEnd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrRedStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M10,0 L0,5 L10,10 Z" fill="#dc2626"/>
+    </marker>
+    <pattern id="hatch" width="18" height="12" patternUnits="userSpaceOnUse">
+      <line x1="14" y1="0" x2="4" y2="12" stroke="#cbd5e1" stroke-width="1"/>
+    </pattern>
+    <style>
+      .h1 { font-size:27px; font-weight:700; fill:#0f172a; }
+      .sub { font-size:14px; fill:#475569; }
+      .sec { font-size:19px; font-weight:700; fill:#0f172a; }
+      .sub2 { font-size:12.5px; fill:#64748b; }
+      .dim { font-size:12.5px; fill:#334155; }
+      .dimv { font-size:12px; fill:#334155; text-anchor:middle; }
+      .ch { font-size:11px; fill:#1d4ed8; text-anchor:middle; }
+      .ch2 { font-size:10.5px; fill:#1d4ed8; text-anchor:middle; }
+      .card { fill:#ffffff; stroke:#cbd5e1; stroke-width:1.5; }
+      .ext { stroke:#94a3b8; stroke-width:1; fill:none; }
+      .dline { stroke:#475569; stroke-width:1.3; fill:none; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="1220" fill="#eef2f7"/>
+
+  <!-- ===================== 标题 ===================== -->
+  <text class="h1" x="48" y="48">线圈安装图（方案 C：左右向 ×2 + 前后向 ×2）</text>
+  <text class="sub" x="48" y="76">车模板 235×140 + 四驱 MG310×4 + 65 mm 轮 ｜ 单位 mm ｜ 前伸安装板/支架可按实车改形状，尺寸关系不变</text>
+
+  <!-- ===================== ① 俯视图 ===================== -->
+  <rect class="card" x="40" y="90" width="930" height="980" rx="14"/>
+  <text class="sec" x="64" y="128">① 俯视图：装在车模底板前端（车头朝上 ↑）</text>
+  <text class="sub2" x="64" y="152">底板实图取自车模板（235×140）｜ 四驱电机 / 65 mm 轮位置为示意，按实车电机支架核对</text>
+
+  <!-- 车模板底板实图（按 2 px/mm 放置：140 mm → 280 px） -->
+  <image x="328.4" y="558.4" width="283.1" height="474.2" href="data:image/png;base64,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" opacity="0.5"/>
+
+  <!-- 四驱车轮（示意） -->
+  <g fill="#cbd5e1" fill-opacity="0.55" stroke="#475569" stroke-width="1.5" stroke-dasharray="6 4">
+    <rect x="278" y="555" width="52" height="130" rx="12"/>
+    <rect x="610" y="555" width="52" height="130" rx="12"/>
+    <rect x="278" y="905" width="52" height="130" rx="12"/>
+    <rect x="610" y="905" width="52" height="130" rx="12"/>
+  </g>
+  <g fill="#94a3b8" fill-opacity="0.8">
+    <circle cx="304" cy="620" r="9"/>
+    <circle cx="636" cy="620" r="9"/>
+    <circle cx="304" cy="970" r="9"/>
+    <circle cx="636" cy="970" r="9"/>
+  </g>
+  <!-- 前后轴线 -->
+  <line x1="262" y1="620" x2="678" y2="620" stroke="#64748b" stroke-width="1.3" stroke-dasharray="7 4"/>
+  <line x1="262" y1="970" x2="678" y2="970" stroke="#64748b" stroke-width="1.3" stroke-dasharray="7 4"/>
+  <text x="684" y="616" font-size="11.5" fill="#475569">前轴（前电机轴心，示意）</text>
+  <text x="670" y="660" font-size="11.5" fill="#64748b">前轮 65 mm</text>
+  <text x="670" y="992" font-size="11.5" fill="#64748b">后轮（示意）</text>
+  <text x="470" y="1054" text-anchor="middle" font-size="12.5" fill="#475569">车模板底板 235 × 140（背景实图）</text>
+
+  <!-- 车体纵向中心线 -->
+  <line x1="470" y1="302" x2="470" y2="1040" stroke="#ea580c" stroke-width="3" stroke-linecap="round"/>
+  <text x="478" y="1006" font-size="11.5" fill="#c2410c">车体纵向中心线</text>
+  <text x="478" y="1022" font-size="11.5" fill="#c2410c">（导线在其正下方）</text>
+
+  <!-- 前伸安装板（130 长 × 180 宽，与底板前端搭接 20 mm） -->
+  <path d="M290,300 H650 V490 H564 V600 H376 V490 H290 Z" fill="#e0f2fe" fill-opacity="0.72" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/>
+  <text x="470" y="526" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">前伸安装板</text>
+  <text x="470" y="546" text-anchor="middle" font-size="11" fill="#1d4ed8">180 宽 × 130 长，加筋固定</text>
+
+  <!-- 4 个线圈（俯视：横躺，40×40 方块 + 铁棒条示轴线方向） -->
+  <!-- 左右向：CH0 左（中心 340）、CH3 右（中心 600），铁棒横条 -->
+  <rect x="300" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
+  <rect x="300" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <rect x="560" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
+  <rect x="560" y="336" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <!-- 前后向：CH1 左（中心 426）、CH2 右（中心 514），铁棒竖条 -->
+  <rect x="386" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
+  <rect x="412" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+  <rect x="474" y="310" width="80" height="80" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2.5"/>
+  <rect x="500" y="310" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>
+
+  <!-- 通道标注 -->
+  <text class="ch" x="340" y="432">左·左右向</text>
+  <text class="ch2" x="340" y="448">CH0 · PA2</text>
+  <text class="ch" x="426" y="432">左·前后向</text>
+  <text class="ch2" x="426" y="448">CH1 · PA3</text>
+  <text class="ch" x="514" y="432">右·前后向</text>
+  <text class="ch2" x="514" y="448">CH2 · PA4</text>
+  <text class="ch" x="600" y="432">右·左右向</text>
+  <text class="ch2" x="600" y="448">CH3 · PA5</text>
+
+  <!-- 尺寸：总宽 170 -->
+  <line class="ext" x1="300" y1="346" x2="300" y2="238"/>
+  <line class="ext" x1="640" y1="346" x2="640" y2="238"/>
+  <line class="dline" x1="302" y1="246" x2="638" y2="246" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="498" y="238" font-size="12">总宽 170（含 Φ40）</text>
+
+  <!-- 尺寸：相邻中心距 43 / 44 / 43 -->
+  <line class="ext" x1="340" y1="306" x2="340" y2="272"/>
+  <line class="ext" x1="426" y1="306" x2="426" y2="272"/>
+  <line class="ext" x1="514" y1="306" x2="514" y2="272"/>
+  <line class="ext" x1="600" y1="306" x2="600" y2="272"/>
+  <line class="dline" x1="342" y1="278" x2="424" y2="278" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <line class="dline" x1="428" y1="278" x2="512" y2="278" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <line class="dline" x1="516" y1="278" x2="598" y2="278" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="383" y="271" text-anchor="middle" font-size="12">43</text>
+  <text class="dim" x="470" y="271" text-anchor="middle" font-size="12">44</text>
+  <text class="dim" x="557" y="271" text-anchor="middle" font-size="12">43</text>
+
+  <!-- 左侧竖向尺寸：到前轴 -->
+  <line class="ext" x1="290" y1="350" x2="242" y2="350"/>
+  <line class="ext" x1="262" y1="620" x2="242" y2="620"/>
+  <line class="dline" x1="250" y1="352" x2="250" y2="618" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dimv" x="240" y="485" transform="rotate(-90 240 485)">排中心到前轴 120–150</text>
+
+  <line class="ext" x1="300" y1="310" x2="182" y2="310"/>
+  <line class="ext" x1="242" y1="620" x2="182" y2="620"/>
+  <line class="dline" x1="190" y1="312" x2="190" y2="618" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dimv" x="180" y="465" transform="rotate(-90 180 465)">最前端到前轴 ≤165</text>
+
+  <!-- 右侧竖向尺寸：到车模底板前端 -->
+  <line class="ext" x1="650" y1="350" x2="728" y2="350"/>
+  <line class="ext" x1="610" y1="560" x2="728" y2="560"/>
+  <line class="dline" x1="720" y1="352" x2="720" y2="558" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dimv" x="710" y="455" transform="rotate(-90 710 455)">排中心距底板前端 90–120（推荐 105）</text>
+
+  <!-- 朝向与分工说明框 -->
+  <rect x="740" y="286" width="212" height="244" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
+  <text x="754" y="312" font-size="12.5" font-weight="700" fill="#166534">方案 C 朝向与分工</text>
+  <text x="754" y="338" font-size="11.5" font-weight="700" fill="#166534">• 左右向 ×2（外侧）</text>
+  <text x="768" y="358" font-size="11.5" fill="#166534">CH0 左 / CH3 右 → 循迹</text>
+  <text x="768" y="376" font-size="11.5" fill="#166534">轴线沿左右（水平）</text>
+  <text x="754" y="402" font-size="11.5" font-weight="700" fill="#166534">• 前后向 ×2（内侧）</text>
+  <text x="768" y="422" font-size="11.5" fill="#166534">CH1 左 / CH2 右 → 元素</text>
+  <text x="768" y="440" font-size="11.5" fill="#166534">轴线沿前后（水平）</text>
+  <text x="754" y="466" font-size="11.5" fill="#166534">• 四个全部横躺，无竖放</text>
+  <text x="754" y="488" font-size="11.5" fill="#166534">• 底面同高 ±1 mm</text>
+  <text x="754" y="510" font-size="11.5" fill="#166534">• 左右对称于中心线</text>
+  <!-- ===================== ② 朝向与高度 ===================== -->
+  <rect class="card" x="990" y="90" width="570" height="980" rx="14"/>
+  <text class="sec" x="1014" y="128">② 朝向与高度（前 → 左）</text>
+  <text class="sub2" x="1014" y="152">左右向 / 前后向都横躺；单位 mm ｜ 底板高度与轮位按实车核对</text>
+
+  <!-- 两种朝向图标（俯视） -->
+  <text x="1014" y="190" font-size="13.5" font-weight="700" fill="#1d4ed8">两种朝向（4 个全部横躺，轴线水平；没有竖放的）</text>
+
+  <!-- 图标 A：左右向 -->
+  <rect x="1080" y="232" width="80" height="80" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <rect x="1080" y="258" width="80" height="28" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+  <line x1="1064" y1="272" x2="1176" y2="272" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" marker-start="url(#arrRedStart)" marker-end="url(#arrRedEnd)"/>
+  <text x="1120" y="338" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">左右向 ×2（循迹）</text>
+  <text x="1120" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左 CH0·PA2 ｜ 右 CH3·PA5</text>
+  <text x="1120" y="380" text-anchor="middle" font-size="11.5" fill="#334155">轴线沿车体左右（水平）</text>
+  <text x="1120" y="400" text-anchor="middle" font-size="11.5" fill="#334155">感应 B_x → 差比和单调、不反号</text>
+
+  <!-- 图标 B：前后向 -->
+  <rect x="1360" y="232" width="80" height="80" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <rect x="1386" y="232" width="28" height="80" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+  <line x1="1400" y1="216" x2="1400" y2="328" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4" marker-start="url(#arrRedStart)" marker-end="url(#arrRedEnd)"/>
+  <text x="1400" y="338" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">前后向 ×2（元素预判）</text>
+  <text x="1400" y="358" text-anchor="middle" font-size="11.5" fill="#334155">左 CH1·PA3 ｜ 右 CH2·PA4</text>
+  <text x="1400" y="380" text-anchor="middle" font-size="11.5" fill="#334155">轴线沿车体前后（水平）</text>
+  <text x="1400" y="400" text-anchor="middle" font-size="11.5" fill="#334155">感应 B_y → 直道 ≈0，横线提前响应</text>
+
+  <text x="1014" y="428" font-size="11.5" fill="#64748b">俯视示意：灰条 = 铁棒（= 轴线方向）；红线 = 轴线；横条 = 左右向，竖条 = 前后向</text>
+  <line x1="1014" y1="452" x2="1546" y2="452" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="1014" y="480" font-size="13" font-weight="700" fill="#0f172a">侧视安装尺寸（前 → 左）</text>
+
+  <!-- 地面 -->
+  <line x1="1010" y1="940" x2="1548" y2="940" stroke="#334155" stroke-width="2"/>
+  <rect x="1010" y="940" width="538" height="12" fill="url(#hatch)"/>
+
+  <!-- 车模板底板（侧视，右端省略） -->
+  <rect x="1282" y="863" width="266" height="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
+  <line x1="1528" y1="859" x2="1534" y2="872" stroke="#64748b" stroke-width="1.2"/>
+  <line x1="1536" y1="859" x2="1542" y2="872" stroke="#64748b" stroke-width="1.2"/>
+  <text x="1392" y="854" font-size="11.5" fill="#64748b">底板 235 长（右端省略）</text>
+
+  <!-- 前伸安装板（抬高到线圈下端 55 mm，搭接底板 20 mm） -->
+  <rect x="1074" y="852" width="240" height="6" fill="#cbd5e1" stroke="#475569" stroke-width="1.2"/>
+  <rect x="1282" y="857" width="32" height="11" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>
+  <text x="1080" y="874" font-size="11" fill="#475569">前伸安装板（搭接 20、加筋）</text>
+
+  <!-- 前轮 65 mm（半径 32.5 mm = 52 px）与轴线 -->
+  <circle cx="1330" cy="888" r="52" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+  <circle cx="1330" cy="888" r="10" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+  <line x1="1330" y1="660" x2="1330" y2="940" stroke="#64748b" stroke-width="1.3" stroke-dasharray="7 4"/>
+  <text x="1338" y="784" font-size="11.5" fill="#475569">前轴</text>
+  <text x="1392" y="882" font-size="11.5" fill="#475569">前轮 65 mm</text>
+  <text x="1392" y="900" font-size="11.5" fill="#475569">前轴 = 前电机轴心</text>
+
+  <!-- 线圈排（侧视：中间前后向线圈为矩形，铁棒沿前后；左右向同高同排） -->
+  <rect x="1082" y="788" width="64" height="64" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <rect x="1082" y="809" width="64" height="22" fill="#94a3b8" stroke="#475569" stroke-width="1"/>
+  <text x="1114" y="778" text-anchor="middle" font-size="11.5" fill="#1d4ed8">线圈排侧视（中间 = 前后向）</text>
+
+  <!-- 竖向尺寸：下端离地 -->
+  <line class="ext" x1="1082" y1="852" x2="1038" y2="852"/>
+  <line class="dline" x1="1046" y1="854" x2="1046" y2="938" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dimv" x="1036" y="896" transform="rotate(-90 1036 896)" font-size="11.5">下端离地 50–60</text>
+
+  <!-- 竖向尺寸：Φ40 高度 -->
+  <line class="ext" x1="1146" y1="788" x2="1180" y2="788"/>
+  <line class="ext" x1="1146" y1="852" x2="1180" y2="852"/>
+  <line class="dline" x1="1172" y1="790" x2="1172" y2="850" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="1186" y="826" font-size="11.5">40（Φ40）</text>
+
+  <!-- 横向尺寸：到前轴、到板前端 -->
+  <line class="ext" x1="1114" y1="784" x2="1114" y2="620"/>
+  <line class="ext" x1="1082" y1="784" x2="1082" y2="654"/>
+  <line class="ext" x1="1282" y1="850" x2="1282" y2="620"/>
+  <line class="dline" x1="1116" y1="630" x2="1280" y2="630" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="1198" y="622" text-anchor="middle" font-size="11.5">排中心距底板前端 90–120（推荐 105）</text>
+  <line class="dline" x1="1084" y1="664" x2="1328" y2="664" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="1206" y="656" text-anchor="middle" font-size="12">最前端距前轴 ≤165</text>
+  <line class="dline" x1="1116" y1="700" x2="1328" y2="700" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <text class="dim" x="1222" y="692" text-anchor="middle" font-size="12">排中心距前轴 120–150</text>
+
+  <!-- 前进方向 -->
+  <text x="1545" y="600" text-anchor="end" font-size="13" fill="#0f172a">前进方向</text>
+  <line x1="1545" y1="614" x2="1478" y2="614" stroke="#0f172a" stroke-width="2.5" marker-end="url(#arrEnd)"/>
+
+  <!-- 朝向与高度说明框 -->
+  <rect x="1010" y="964" width="410" height="98" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.2"/>
+  <text x="1026" y="988" font-size="12.5" font-weight="700" fill="#166534">四个线圈全部横躺（轴线水平，没有竖放）</text>
+  <text x="1026" y="1010" font-size="12" fill="#166534">左右向（外，CH0/CH3）→ 循迹；前后向（中，CH1/CH2）→ 元素</text>
+  <text x="1026" y="1032" font-size="12" fill="#166534">轴线离地 = 下端离地 + 20 mm → 70–80 mm（有效高度 h）</text>
+  <text x="1026" y="1054" font-size="12" fill="#166534">底面同高 ±1 mm；轴线装歪 = 左右不对称 → 标定跑偏</text>
+
+  <!-- ===================== 底部要点 ===================== -->
+  <text x="48" y="1100" font-size="12.5" fill="#334155">① 离车模：线圈排中心在底板前端向前 90–120 mm（推荐 105；≈ 前轴前 120–150 mm，最前端距前轴 ≤165 mm）</text>
+  <text x="48" y="1124" font-size="12.5" fill="#334155">② 离地面：线圈下端离地 50–60 mm（上限 80）→ 横躺轴线离地（有效高度 h）= 70–80 mm；四个底面同高 ±1 mm</text>
+  <text x="48" y="1148" font-size="12.5" fill="#334155">③ 左右向一对（CH0 左 / CH3 右）：中心 ±65，间距 130，轴线沿车体左右 → 循迹（差比和单调、不反号）</text>
+  <text x="48" y="1172" font-size="12.5" fill="#334155">④ 前后向一对（CH1 左 / CH2 右）：中心 ±22，间距 44，轴线沿车体前后 → 元素（直道 ≈0，横线提前响应）</text>
+  <text x="48" y="1196" font-size="12.5" fill="#334155">⑤ 相邻中心距 43 / 44 / 43，总宽 170；四个全部横躺、左右对称；前伸安装板 180 宽 × 130 长，搭接 ≥20，加筋固定</text>
+</svg>

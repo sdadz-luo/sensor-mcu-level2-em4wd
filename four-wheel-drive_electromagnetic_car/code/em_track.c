@@ -1,6 +1,7 @@
 /**
   * @file    em_track.c
-  * @brief   电磁四通道采集、横偏解算与归一化特征（10 ms 周期）：每周期 5 轮去极值平均
+  * @brief   电磁四通道采集、循迹差和比 / 元素对占比解算与归一化特征（10 ms 周期）：
+  *          每周期 5 轮去极值平均；方案 C 线圈布局（左右向一对循迹 + 前后向一对元素）
   * @author  sdadz-luo
   */
 
@@ -15,14 +16,16 @@
 #define EM_TRACK_TRIM_DIVISOR   (EM_TRACK_SAMPLE_COUNT - 2U)
 
 /* 幅值有效性判据取自 g_app_params（app_params.c 的 APP_DEFAULT_EM_* 默认值，
-   不进菜单/Flash，装车后标定）：总幅值低于下限视为丢线；单通道逼近 16 位满量程
-   视为调理输出饱和削顶，读数非线性 */
+   不进菜单/Flash，装车后标定）：四通道总幅值低于下限视为丢线；单通道逼近 16 位满量程
+   视为调理输出饱和削顶，读数非线性；循迹对幅值低于同一门限时横偏置 0（避免小信号除噪声） */
 
 /* TIM6 中断写、主循环/控制读；16/32 位对齐访问原子 */
 static volatile uint16_t s_raw_adc[EM_TRACK_CH_COUNT];
 static volatile float s_norm[EM_TRACK_CH_COUNT];
 static volatile float s_sum;
-static volatile float s_inner_ratio;
+static volatile float s_track_sum;
+static volatile float s_element_sum;
+static volatile float s_element_ratio;
 static volatile float s_track_error;
 static volatile bool s_sample_valid; /* 最近一次 update 是否完整采完 5 轮 */
 static volatile bool s_signal_valid; /* 幅值判据：总幅值下限 + 无通道饱和 */
@@ -81,7 +84,9 @@ static void em_track_sample_invalid(void)
 
     s_track_error = 0.0f;
     s_sum = 0.0f;
-    s_inner_ratio = 0.0f;
+    s_track_sum = 0.0f;
+    s_element_sum = 0.0f;
+    s_element_ratio = 0.0f;
     s_sample_valid = false;
     s_signal_valid = false;
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)
@@ -112,8 +117,10 @@ void em_track_update(void)
     uint16_t raw[EM_TRACK_CH_COUNT];
     uint8_t n;
     uint8_t i;
-    float group_a;
-    float group_b;
+    float track_left;
+    float track_right;
+    float element_left;
+    float element_right;
     float total;
     bool saturated = false;
 
@@ -134,10 +141,14 @@ void em_track_update(void)
 
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++) s_raw_adc[i] = raw[i];
 
-    /* 逻辑分组 A=左组（左外+左内）、B=右组（右内+右外）；差和比抵消总幅值波动 */
-    group_a = (float)raw[EM_CH_LEFT_OUTER] + (float)raw[EM_CH_LEFT_INNER];
-    group_b = (float)raw[EM_CH_RIGHT_INNER] + (float)raw[EM_CH_RIGHT_OUTER];
-    total = group_a + group_b;
+    /* 方案 C：循迹对 = 左右向一对（CH0 左 / CH3 右，感应 B_x）；元素对 = 前后向一对（CH1 左 / CH2 右，感应 B_y） */
+    track_left = (float)raw[EM_CH_TRACK_LEFT];
+    track_right = (float)raw[EM_CH_TRACK_RIGHT];
+    element_left = (float)raw[EM_CH_ELEMENT_LEFT];
+    element_right = (float)raw[EM_CH_ELEMENT_RIGHT];
+    s_track_sum = track_left + track_right;
+    s_element_sum = element_left + element_right;
+    total = s_track_sum + s_element_sum;
 
     s_sum = total;
     if (total > 0.0f)
@@ -146,14 +157,24 @@ void em_track_update(void)
         {
             s_norm[i] = (float)raw[i] / total;
         }
-        s_track_error = (group_a - group_b) / total;
+        s_element_ratio = s_element_sum / total;
     }
     else
     {
         for (i = 0U; i < EM_TRACK_CH_COUNT; i++) s_norm[i] = 0.0f;
-        s_track_error = 0.0f; /* 全 0 时居中，避免除零 */
+        s_element_ratio = 0.0f;
     }
-    s_inner_ratio = s_norm[EM_CH_LEFT_INNER] + s_norm[EM_CH_RIGHT_INNER];
+
+    /* 循迹差比和只看左右向一对（单调不反号）；循迹对幅值低于丢线门限时置 0，
+       避免导线拐弯只剩前后向信号时小信号除噪声产生乱跳误差 */
+    if ((s_track_sum > 0.0f) && (s_track_sum >= g_app_params.em_sum_min))
+    {
+        s_track_error = (track_left - track_right) / s_track_sum;
+    }
+    else
+    {
+        s_track_error = 0.0f;
+    }
 
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)
     {
@@ -203,7 +224,9 @@ bool em_track_get_features(EmTrackFeatures *out)
     primask = __get_PRIMASK();
     __disable_irq();
     out->sum = s_sum;
-    out->inner_ratio = s_inner_ratio;
+    out->track_sum = s_track_sum;
+    out->element_sum = s_element_sum;
+    out->element_ratio = s_element_ratio;
     out->error = s_track_error;
     out->signal_valid = s_signal_valid;
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)

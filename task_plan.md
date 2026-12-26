@@ -9,7 +9,7 @@
 ## 完成判据
 
 - `.ioc` 与生成代码一致，时钟树合法（SYSCLK 480 MHz、ADC 40 MHz、SPI123 60 MHz ≤200 MHz），无红色告警
-- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-25：车端 Code=78892 B、RO=1284 B、RW=60 B、ZI=16400 B；遥控器 Code=32200 B、RO=4652 B、RW=12 B、ZI=3068 B）
+- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-26：车端 Code=77240 B、RO=1280 B、RW=60 B、ZI=16320 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
 - 项目文档只保留当前有效口径，无旧值、无历史记录残留
 - 项目根目录三文件（`task_plan.md` / `findings.md` / `progress.md`）齐全并在阶段结束时更新
 
@@ -98,6 +98,7 @@
 | 79 | 2026-12-25 | 两端主机协议测试与定距跟随位置环测试 PASS；两端 Keil 全量构建 0 Error / 0 Warning | **Status:** complete |
 | 80 | 2026-12-25 | 文档同步（CLAUDE/README/遥控器方案/整体方案/软件配置/三文件） | **Status:** complete |
 | 81 | 2026-12-25 | 主板 PCB 工程检查（`ProPrj_二级项目转接板_2026-12-25.epro2`）与文档同步：电磁调理改用 OPM4A V3.3 模块（H17 接口 / LC_3V3）、清理旧调理板口径、工作区整理（删除归档旧版硬件文件） | **Status:** complete |
+| 82 | 2026-12-26 | 电磁线圈方案 C（左右向 ×2 循迹 + 前后向 ×2 元素）：安装图 `docs/图片/线圈安装图.svg`；`em_track.[ch]`、`ctrl.[ch]`、`app_params.[ch]`、`app.c` 同步（err 由左右向对、element_ratio 触发元素候选、去掉竖放/方向锁定/大偏差阈值）；项目文档与构建记录同步 | **Status:** complete |
 
 ## 下一步
 

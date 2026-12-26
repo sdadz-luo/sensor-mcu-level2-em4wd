@@ -49,18 +49,18 @@ typedef struct
 
     /* 电磁幅值有效性判据（em_track，10 ms 采样拍）：不持久化、不进菜单，
        只改 app_params.c 默认值；阈值待实车标定 */
-    float em_sum_min;              /* 四通道总幅值下限（ADC 计数），低于视为丢线 */
+    float em_sum_min;              /* 四通道总幅值下限（ADC 计数），低于视为丢线；循迹对幅值也低于此值时 err 置 0 */
     uint16_t em_adc_sat_threshold; /* 单通道饱和阈值（ADC 计数），达到视为削顶 */
 
-    /* 赛道元素检测（ctrl，10 ms 控制拍）：不持久化、不进菜单，
+    /* 赛道元素检测（ctrl，10 ms 控制拍，方案 C 线圈布局）：不持久化、不进菜单，
        只改 app_params.c 默认值；阈值/拍数/角度初值待实车标定 */
-    float curve_err_enter;           /* |err| 达到则进普通弯道 */
+    float curve_err_enter;           /* |err| 达到则进普通弯道（err 为左右向对差和比） */
     float curve_err_exit;            /* |err| 低于则回直道（迟滞带） */
-    float sharp_turn_err_enter;      /* |err| 达到则进大偏差（直角弯/圆环候选） */
-    float sharp_turn_err_exit;       /* |err| 连续低于则退出大偏差 */
+    float element_enter_ratio;       /* 元素对占比（前后向对幅值/总幅值）达到则进元素候选（直角弯/圆环） */
+    float element_exit_ratio;        /* 元素对占比回落到此以下则元素候选结束（迟滞带） */
     uint16_t element_confirm_ticks;  /* 元素切换连续确认拍数（10 ms/拍） */
-    uint16_t roundabout_enter_ticks; /* 大偏差持续拍数达到则升格圆环 */
-    float roundabout_enter_deg;      /* 大偏差段累计转角达到则升格圆环（deg） */
+    uint16_t roundabout_enter_ticks; /* 元素候选持续拍数达到则升格圆环 */
+    float roundabout_enter_deg;      /* 元素候选段累计转角达到则升格圆环（deg） */
     float roundabout_exit_deg;       /* 环内累计转角达到且误差回落则出环（deg） */
     float element_angle_limit_deg;   /* 元素段累计转角限幅（deg） */
     uint16_t em_invalid_stop_ticks;  /* 电磁连续无效拍数达到则基础目标降 0 */

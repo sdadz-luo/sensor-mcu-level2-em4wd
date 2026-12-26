@@ -118,7 +118,8 @@ static float app_clamp_speed(float value, float limit)
 }
 
 /* 组装 8 通道诊断快照并发送一帧 JustFloat（主循环 100 Hz）
-   电磁元素标定通道：CH0–CH3 四路归一化值（左外/左内/右内/右外，和恒为 1）、
+   电磁元素标定通道（方案 C 线圈布局）：CH0–CH3 四路归一化值（CH0 左·左右向、CH1 左·前后向、
+   CH2 右·前后向、CH3 右·左右向，和恒为 1；CH1+CH2 即元素对占比）、
    CH4 横偏 err、CH5 陀螺 z 轴角速度、CH6 当前元素、CH7 元素段累计转角 */
 static void app_vofa_send(void)
 {
