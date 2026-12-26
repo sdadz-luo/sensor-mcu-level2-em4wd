@@ -8,7 +8,7 @@
 #include "headline.h"
 
 #define APP_SYS_CLK_HZ       480000000U /* 系统时钟自检目标（HSE 25 MHz → PLL1） */
-#define APP_INPUT_PERIOD_MS  10U        /* 按键/无线/ToF 轮询节拍（100 Hz） */
+#define APP_INPUT_PERIOD_MS  10U        /* 按键/无线轮询节拍（100 Hz；ToF 仅菜单与遥控/定距跟随轮询） */
 #define APP_DEBUG_PERIOD_MS  10U        /* VOFA 调试波形发送周期（100 Hz） */
 #define APP_SCREEN_PERIOD_MS 100U       /* 演示模式运行页刷新周期（10 Hz） */
 
@@ -199,7 +199,7 @@ static void app_telemetry_load(void)
     (void)nrf24_load_ack_payload(frame);
 }
 
-/* 轮询 ToF 新一帧并更新测距缓存；超时无新数据判无效（主循环调用） */
+/* 轮询 ToF 新一帧并更新测距缓存；超时无新数据判无效（菜单与遥控/定距跟随主循环调用，循迹不轮询） */
 static void app_tof_poll(uint32_t now)
 {
     TofResult result;
@@ -459,6 +459,15 @@ static void app_enter_mode(AppMode mode)
 
     if (mode == APP_MODE_TRACK)
     {
+        uint32_t primask;
+
+        /* 循迹不使用 ToF：清测距缓存（遥测 ToF 报无效）；循迹期间主循环不轮询 ToF */
+        primask = __get_PRIMASK();
+        __disable_irq();
+        s_tof_valid = false;
+        s_tof_distance_mm = 0;
+        s_tof_target_count = 0U;
+        __set_PRIMASK(primask);
         /* 循迹先关背光（失败按屏幕故障处理），再留发车反应时间；期间 PWM 0 */
         if (!screen_mode_enter(mode)) Error_Handler();
         HAL_Delay(APP_START_DELAY_MS);
@@ -621,7 +630,10 @@ void app_main(void)
         s_last_input_ms = now;
         key_read(); /* 仅维持按键状态机；运行期按键不消费 */
         app_radio_retry(now);
-        app_tof_poll(now);
+        if (g_app_mode != APP_MODE_TRACK)
+        {
+            app_tof_poll(now); /* 循迹不轮询 ToF，仅遥控/定距跟随运行页与位置环使用 */
+        }
         if (g_app_mode == APP_MODE_HOLD)
         {
             app_tof_retry(now);

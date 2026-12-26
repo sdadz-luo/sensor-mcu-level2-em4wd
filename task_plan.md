@@ -9,7 +9,7 @@
 ## 完成判据
 
 - `.ioc` 与生成代码一致，时钟树合法（SYSCLK 480 MHz、ADC 40 MHz、SPI123 60 MHz ≤200 MHz），无红色告警
-- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-26：车端 Code=77240 B、RO=1280 B、RW=60 B、ZI=16320 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
+- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-26：车端 Code=77284 B、RO=1280 B、RW=60 B、ZI=16320 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
 - 项目文档只保留当前有效口径，无旧值、无历史记录残留
 - 项目根目录三文件（`task_plan.md` / `findings.md` / `progress.md`）齐全并在阶段结束时更新
 
