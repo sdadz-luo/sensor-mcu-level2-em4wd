@@ -13,7 +13,7 @@
         注意：已保存到 Flash 的 6 个参数（两速度 + 转向 4 增益）启动时覆盖此处默认值，
         回默认值需在菜单“恢复默认（再保存）”或重新下载固件（擦除日志区） ---- */
 #define APP_DEFAULT_CRUISE_SPEED_MPS 0.0f /* 直道巡航（m/s） */
-#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/直角弯/圆环（m/s） */
+#define APP_DEFAULT_TURN_SPEED_MPS   0.0f /* 弯道/圆环（m/s） */
 
 /* 速度环参数不保存、不在菜单中调整（只改此处默认值） */
 #define APP_DEFAULT_SPEED_KP         0.0f     /* 速度环比例增益（按每次调用计） */
@@ -43,18 +43,26 @@
 #define APP_DEFAULT_EM_SUM_MIN             2000.0f /* 四通道总幅值下限（ADC 计数） */
 #define APP_DEFAULT_EM_ADC_SAT_THRESHOLD   65000U  /* 单通道饱和阈值（ADC 计数） */
 
-/* 赛道元素检测（ctrl，方案 C 线圈布局：左右向对给 err，前后向对给元素对占比）：不进菜单/Flash，
-   只改此处默认值；阈值/拍数/角度初值，装车后按实测 err、element_ratio、陀螺转角与 VOFA 波形标定 */
+/* 赛道元素检测（ctrl，方案 C 线圈布局：左右向对给 err，前后向对给元素对占比与左右不平衡度）：不进菜单/Flash，
+   只改此处默认值；阈值/拍数/角度/圆环电感加权初值，装车后按实测 err、element_ratio、element_side、element_imbalance、陀螺转角与 VOFA 波形标定 */
 #define APP_DEFAULT_CURVE_ERR_ENTER        0.15f  /* |err| 达到则进普通弯道（左右向对差比和；中间 ±22 mm 对最大 |err|≈0.28，待实车重标） */
 #define APP_DEFAULT_CURVE_ERR_EXIT         0.10f  /* |err| 低于则回直道（迟滞带） */
-#define APP_DEFAULT_ELEMENT_ENTER_RATIO    0.30f  /* 元素对占比达到则进元素候选（直角弯/圆环） */
-#define APP_DEFAULT_ELEMENT_EXIT_RATIO     0.15f  /* 元素对占比回落到此以下则元素候选结束（迟滞带） */
-#define APP_DEFAULT_ELEMENT_CONFIRM_TICKS  5U     /* 连续确认 5 拍 = 50 ms */
-#define APP_DEFAULT_ROUNDABOUT_ENTER_TICKS 120U   /* 元素候选持续 120 拍 = 1.2 s → 判圆环 */
-#define APP_DEFAULT_ROUNDABOUT_ENTER_DEG   150.0f /* 元素候选段累计转角达到 → 判圆环 */
-#define APP_DEFAULT_ROUNDABOUT_EXIT_DEG    330.0f /* 环内累计转角接近一圈且误差回落 → 出环 */
+#define APP_DEFAULT_ELEMENT_ENTER_RATIO    0.30f  /* 单侧元素强信号门限（element_ratio，用于识别切点/口） */
+#define APP_DEFAULT_ELEMENT_EXIT_RATIO     0.15f  /* 强信号消失门限（迟滞带） */
+#define APP_DEFAULT_ELEMENT_IMBALANCE_MIN  0.50f  /* 左右不平衡度下限 |CH0−CH3|/(CH0+CH3)：低于判双侧导线（十字，不触发） */
+#define APP_DEFAULT_ELEMENT_ENTRY_WEIGHT   1.80f  /* 入环阶段转向侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
+#define APP_DEFAULT_ELEMENT_RING_WEIGHT    1.30f  /* 圆环内转向侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
+#define APP_DEFAULT_ELEMENT_EXIT_WEIGHT    1.30f  /* 出环阶段反侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
+
+#define APP_DEFAULT_ELEMENT_CONFIRM_TICKS  5U     /* 口信号/直弯连续确认 5 拍 = 50 ms */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_ARM_DIST_M    0.35f  /* 首口后至少行驶 0.35 m 才接受第二口为入环 */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_TIMEOUT_DIST_M 1.20f /* 首口后超过 1.2 m 未入环则复位 */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_ANGLE_DEG     60.0f  /* 入环强加权持续累计转角（deg） */
+#define APP_DEFAULT_ROUNDABOUT_EXIT_ARM_DIST_M     0.50f  /* 入环后至少行驶 0.5 m 才允许出环 */
+#define APP_DEFAULT_ROUNDABOUT_EXIT_DEG            330.0f /* 无出环口信号时累计转角接近一圈且误差回落 → 出环 */
+#define APP_DEFAULT_ROUNDABOUT_EXIT_HOLD_DIST_M    0.30f  /* 出环反向加权持续距离（m），结束后回直道 */
 #define APP_DEFAULT_ELEMENT_ANGLE_LIMIT_DEG 450.0f /* 累计转角限幅，防丢线空转/积分漂移 */
-#define APP_DEFAULT_EM_INVALID_STOP_TICKS  10U    /* 电磁连续无效 10 拍 = 100 ms → 基础目标 0 */
+#define APP_DEFAULT_EM_INVALID_STOP_TICKS  50U    /* 电磁连续无效 50 拍 = 500 ms → 基础目标 0 */
 
 /* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
         用末尾 16 KB（16 KB=512×32 B，不链接进固件）做只追加日志，初始全 0xFF ---- */
@@ -255,10 +263,17 @@ void app_params_restore_defaults(void)
     g_app_params.curve_err_exit = APP_DEFAULT_CURVE_ERR_EXIT;
     g_app_params.element_enter_ratio = APP_DEFAULT_ELEMENT_ENTER_RATIO;
     g_app_params.element_exit_ratio = APP_DEFAULT_ELEMENT_EXIT_RATIO;
+    g_app_params.element_imbalance_min = APP_DEFAULT_ELEMENT_IMBALANCE_MIN;
+    g_app_params.element_entry_weight = APP_DEFAULT_ELEMENT_ENTRY_WEIGHT;
+    g_app_params.element_ring_weight = APP_DEFAULT_ELEMENT_RING_WEIGHT;
+    g_app_params.element_exit_weight = APP_DEFAULT_ELEMENT_EXIT_WEIGHT;
     g_app_params.element_confirm_ticks = APP_DEFAULT_ELEMENT_CONFIRM_TICKS;
-    g_app_params.roundabout_enter_ticks = APP_DEFAULT_ROUNDABOUT_ENTER_TICKS;
-    g_app_params.roundabout_enter_deg = APP_DEFAULT_ROUNDABOUT_ENTER_DEG;
+    g_app_params.roundabout_entry_arm_dist_m = APP_DEFAULT_ROUNDABOUT_ENTRY_ARM_DIST_M;
+    g_app_params.roundabout_entry_timeout_dist_m = APP_DEFAULT_ROUNDABOUT_ENTRY_TIMEOUT_DIST_M;
+    g_app_params.roundabout_entry_angle_deg = APP_DEFAULT_ROUNDABOUT_ENTRY_ANGLE_DEG;
+    g_app_params.roundabout_exit_arm_dist_m = APP_DEFAULT_ROUNDABOUT_EXIT_ARM_DIST_M;
     g_app_params.roundabout_exit_deg = APP_DEFAULT_ROUNDABOUT_EXIT_DEG;
+    g_app_params.roundabout_exit_hold_dist_m = APP_DEFAULT_ROUNDABOUT_EXIT_HOLD_DIST_M;
     g_app_params.element_angle_limit_deg = APP_DEFAULT_ELEMENT_ANGLE_LIMIT_DEG;
     g_app_params.em_invalid_stop_ticks = APP_DEFAULT_EM_INVALID_STOP_TICKS;
 }

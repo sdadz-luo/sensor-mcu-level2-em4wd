@@ -18,7 +18,7 @@ typedef struct
     /* 速度统一为真实速度 m/s（float，计算不舍入）；菜单以 0.01 m/s 步长调节、
        屏幕显示两位小数，两速度可存 Flash */
     float cruise_speed_mps; /* 直道巡航速度（m/s） */
-    float turn_speed_mps;   /* 弯道/直角弯/圆环速度（m/s） */
+    float turn_speed_mps;   /* 弯道/圆环速度（m/s） */
 
     /* 速度环：增量式 PID，5 ms 周期、按每次调用整定；误差单位 m/s，
        PID 输出为 PWM 占空比比例（0–1），输出限幅 ±0.85（85% 占空比），
@@ -57,12 +57,20 @@ typedef struct
        只改 app_params.c 默认值；阈值/拍数/角度初值待实车标定 */
     float curve_err_enter;           /* |err| 达到则进普通弯道（err 为左右向对差和比） */
     float curve_err_exit;            /* |err| 低于则回直道（迟滞带） */
-    float element_enter_ratio;       /* 元素对占比（前后向对幅值/总幅值）达到则进元素候选（直角弯/圆环） */
-    float element_exit_ratio;        /* 元素对占比回落到此以下则元素候选结束（迟滞带） */
-    uint16_t element_confirm_ticks;  /* 元素切换连续确认拍数（10 ms/拍） */
-    uint16_t roundabout_enter_ticks; /* 元素候选持续拍数达到则升格圆环 */
-    float roundabout_enter_deg;      /* 元素候选段累计转角达到则升格圆环（deg） */
-    float roundabout_exit_deg;       /* 环内累计转角达到且误差回落则出环（deg） */
+    float element_enter_ratio;       /* 单侧元素强信号门限：element_ratio 达到则视为一个“口/切点”信号 */
+    float element_exit_ratio;        /* 强信号消失门限（迟滞带），低于此值后才能识别下一个口 */
+    float element_imbalance_min;     /* 元素触发左右不平衡度下限 |CH0−CH3|/(CH0+CH3)：
+                                        低于此值判双侧导线（十字，不触发），达到才作为单侧口信号 */
+    float element_entry_weight;      /* 圆环入环阶段：转向侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
+    float element_ring_weight;       /* 圆环内阶段：转向侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
+    float element_exit_weight;       /* 圆环出环阶段：反侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
+    uint16_t element_confirm_ticks;  /* 元素信号/口连续确认拍数（10 ms/拍），用于口信号消抖与直弯切换 */
+    float roundabout_entry_arm_dist_m;    /* 记录首口后至少行驶此距离，第二个单侧口信号才按入环处理 */
+    float roundabout_entry_timeout_dist_m;/* 记录首口后超过此距离未出现第二个口，复位首口标记 */
+    float roundabout_entry_angle_deg;     /* 入环阶段强加权持续的累计转角（达到后切换环内加权） */
+    float roundabout_exit_arm_dist_m;     /* 入环后至少行驶此距离，才接受出环口信号或角度出环 */
+    float roundabout_exit_deg;            /* 累计转角达到此值且误差回落时出环（无出环口信号时兜底） */
+    float roundabout_exit_hold_dist_m;    /* 出环反向加权持续的行驶距离，结束后回直道 */
     float element_angle_limit_deg;   /* 元素段累计转角限幅（deg） */
     uint16_t em_invalid_stop_ticks;  /* 电磁连续无效拍数达到则基础目标降 0 */
 } AppParams;

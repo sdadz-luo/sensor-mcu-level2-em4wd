@@ -26,6 +26,8 @@ static volatile float s_sum;
 static volatile float s_track_sum;
 static volatile float s_element_sum;
 static volatile float s_element_ratio;
+static volatile float s_element_side;
+static volatile float s_element_imbalance;
 static volatile float s_track_error;
 static volatile bool s_sample_valid; /* 最近一次 update 是否完整采完 5 轮 */
 static volatile bool s_signal_valid; /* 幅值判据：总幅值下限 + 无通道饱和 */
@@ -87,6 +89,8 @@ static void em_track_sample_invalid(void)
     s_track_sum = 0.0f;
     s_element_sum = 0.0f;
     s_element_ratio = 0.0f;
+    s_element_side = 0.0f;
+    s_element_imbalance = 0.0f;
     s_sample_valid = false;
     s_signal_valid = false;
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)
@@ -164,6 +168,16 @@ void em_track_update(void)
         for (i = 0U; i < EM_TRACK_CH_COUNT; i++) s_norm[i] = 0.0f;
         s_element_ratio = 0.0f;
     }
+    if (s_element_sum > 0.0f)
+    {
+        s_element_side = (element_left - element_right) / s_element_sum;
+        s_element_imbalance = pid_abs(s_element_side);
+    }
+    else
+    {
+        s_element_side = 0.0f;
+        s_element_imbalance = 0.0f;
+    }
 
     /* 循迹差比和只看左右向一对（单调不反号）；循迹对幅值低于丢线门限时置 0，
        避免导线拐弯只剩前后向信号时小信号除噪声产生乱跳误差 */
@@ -225,6 +239,8 @@ bool em_track_get_features(EmTrackFeatures *out)
     out->track_sum = s_track_sum;
     out->element_sum = s_element_sum;
     out->element_ratio = s_element_ratio;
+    out->element_side = s_element_side;
+    out->element_imbalance = s_element_imbalance;
     out->error = s_track_error;
     out->signal_valid = s_signal_valid;
     for (i = 0U; i < EM_TRACK_CH_COUNT; i++)

@@ -10,15 +10,14 @@
   * @author  sdadz-luo
   */
 
-/* 赛道元素：直道 / 普通弯道 / 直角弯 / 圆环。
-   圆环含入环确认与环内阶段（TRACK_SHARP_TURN 同时充当元素候选：由前后向对元素占比触发）；
-   坡道识别与处理延后（当前不自动进入） */
+/* 赛道元素：直道 / 普通弯道 / 圆环。
+   直角弯不做特殊处理，由普通 |err| 双 PD 循迹通过；圆环按多阶段口信号+里程+累计转角识别
+   （首口仅作切点记录，第二口入环，环内/出环加权）；坡道识别与处理延后 */
 typedef enum
 {
     TRACK_STRAIGHT = 0,
     TRACK_CURVE,      /* 普通弯道（中等偏差，降速至 turn_speed_mps） */
-    TRACK_SHARP_TURN, /* 直角弯（元素候选短时结束；持续够久/转角达标升格圆环） */
-    TRACK_ROUNDABOUT  /* 圆环（入环确认与环内，累计转角接近一圈且误差回落出环） */
+    TRACK_ROUNDABOUT  /* 圆环（入环、环内与出环阶段） */
 } TrackElement;
 
 /* 诊断快照：控制中断写、主循环 ctrl_get_debug 临界区拷贝。
@@ -34,7 +33,7 @@ typedef struct
     float gyro_z_dps;        /* 陀螺 z 轴角速度 dps（IMU 异常时为 0） */
     float steer_output_mps;  /* 转向差速 Δv（m/s） */
     float track_element;     /* 当前赛道元素（TrackElement 枚举值） */
-    float element_angle_deg; /* 元素段陀螺 z 轴累计转角（deg，仅元素候选/圆环状态累计） */
+    float element_angle_deg; /* 圆环段陀螺 z 轴累计转角（deg，仅 TRACK_ROUNDABOUT 状态累计） */
 } CtrlDebug;
 
 /* 初始化控制状态并按 g_app_params 当前值载入两环增益/限幅与循迹基础目标；
@@ -49,11 +48,13 @@ void ctrl_init(void);
 void ctrl_speed_update(void);
 
 /* 10 ms 调用（仅循迹模式 APP_MODE_TRACK）：双PD 增益/限幅/死区由 ctrl_init() 从 g_app_params 载入；
-   取 em_track 同一拍特征快照（左右向对横偏 err + 前后向对元素占比 element_ratio）与陀螺 z 轴，
-   更新元素状态机（直道/普通弯道/直角弯/圆环；阈值/拍数/角度取自 g_app_params，
-   默认值在 app_params.c、待实车标定），双PD 解算差速 Δv（m/s，不舍入）；
+   取 em_track 同一拍特征快照（err + element_ratio/element_side/element_imbalance）与陀螺 z 轴；
+   状态为 STRAIGHT/CURVE/ROUNDABOUT，直角弯不做特殊处理（直接 err 双 PD 循迹）；
+   圆环按常见多阶段方案：首口（切点）仅记录里程，第二口在里程门限内出现才入环；
+   TRACK_ROUNDABOUT 内按入环/环内/出环阶段对 CH1/CH2 归一化电感值加权后再算 err；
+   阈值/距离/转角取自 g_app_params，默认值在 app_params.c、待实车标定；双PD 解算差速 Δv（m/s，不舍入）；
    电磁有效性=采样链路完整+幅值判据（features.signal_valid），持续无效
-   g_app_params.em_invalid_stop_ticks 拍（默认 10 拍 = 100 ms）后降速至 0；IMU 异常按角速度 0 继续 */
+   g_app_params.em_invalid_stop_ticks 拍（默认 50 拍 = 500 ms）后降速至 0；IMU 异常按角速度 0 继续 */
 void ctrl_steer_update(void);
 
 /* 外部目标（遥控/定距跟随）设置左右侧目标速度（m/s，内部硬限幅 ±1.80 m/s）。

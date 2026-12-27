@@ -40,7 +40,12 @@ typedef struct
     float sum;                       /* 四通道总幅值（raw 计数之和） */
     float track_sum;                 /* 循迹对（左右向 CH1+CH2）幅值（raw 计数之和） */
     float element_sum;               /* 元素对（前后向 CH0+CH3）幅值（raw 计数之和） */
-    float element_ratio;             /* 元素对占比 element_sum/sum，∈[0,1]（选元素候选的触发量） */
+    float element_ratio;             /* 元素对占比 element_sum/sum，∈[0,1]（单侧口信号强弱的判据） */
+    float element_side;              /* 元素对左右有符号差 (CH0−CH3)/(CH0+CH3)，∈[-1,1]：
+                                        >0 左侧线圈强（左转），<0 右侧线圈强（右转）；element_sum=0 时为 0 */
+    float element_imbalance;         /* 元素对左右不平衡度 |CH0−CH3|/(CH0+CH3)，∈[0,1]：
+                                        十字两侧导线同时有信号（≈0），单侧口信号（圆环/直角弯，≈1）；
+                                        element_sum=0 时为 0 */
     float error;                     /* 循迹差比和 (CH1−CH2)/(CH1+CH2)，∈[-1,1]；左右向对不反号，
                                         单调区约 |X|<sqrt(d²+h²)（d=22 mm、h≈75 mm 时约 ±7.8 cm）；
                                         track_sum 低于 g_app_params.em_sum_min 时为 0 */
