@@ -30,10 +30,10 @@
 
 ## 三、当前状态
 
-- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-27 构建 0 Error / 0 Warning（Code=78068 B、RO=1280 B、RW=60 B、ZI=16416 B；ROM ≈77.5 KB / 128 KB = 60.6%，占 112 KB IROM 69.2%；RAM ≈16.0 KB / 1 MB）。
+- **固件**：车端 `code/` 18 个模块 + `code/vl53l3cx/`（ST ULD）已挂入 Keil；`app_init` / `app_main` 已接入 `main.c`；2026-12-27 构建 0 Error / 0 Warning（Code=77332 B、RO=1272 B、RW=60 B、ZI=16416 B；ROM ≈76.8 KB / 128 KB = 60.0%，占 112 KB IROM 68.6%；RAM ≈16.1 KB / 1 MB）。
 - **已实现**：按键扫描、IPS200PRO 驱动与启动页、参数菜单与 Flash 追加日志（version=4）、USART1 + VOFA JustFloat 调试输出、IMU963RA 六轴、四路编码器真实速度 m/s、电磁四通道采样与方案 C 解算、TB6612 四路驱动、`ctrl` 控制层（四轮速度增量式 PID、双 PD 转向、直道/弯道/圆环元素状态机（直角弯不特殊处理）、电磁失效降速、三档物理加速度斜坡）、运行模式状态机（IDLE/TRACK/REMOTE/HOLD）、NRF24 PRX + ACK payload 遥测、ToF 接入与定距跟随位置环 `tof_hold`。
 - **遥控器**：`remote-controller/`（STM32F103C8T6）首版固件完成，含 OLED 显示、多层菜单与模式请求、NRF24 PTX + ACK payload 读取；2026-12-26 全量构建 0 Error / 0 Warning（Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B，ROM ≈36.3 KB / 64 KB，RAM ≈3.0 KB / 20 KB）；协议与 CRC 主机测试对照 `docs/遥控器方案.md` 9.4 示例帧通过。
-- **实测**：核心板桌面驱动通过（USART1 发送、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；遥控器板实机验证 OLED、摇杆与按键交互（SWD 1 MHz）。
+- **实测**：核心板桌面驱动通过（USART1 发送、IMU963RA 六轴与零偏、IPS200PRO INT→PB4 显示/参数菜单、encoder 单 FL 接口轮流 4 个编码器）；遥控器板实机验证 OLED、摇杆与按键交互（SWD 1 MHz）；ToF 模块桌面直连测试通过（初始化、多目标/单目标测距正常；裸模块 5/10/15 cm 读数固定偏大约 +30 mm，offset 校准方法验证可行，正式固件未固化偏移，装车后再标定）；NRF24 模块桌面直连测试通过（与遥控器 50 Hz 控制帧收发正常，遥控器须烧 v2 协议固件）。
 - **硬件**：主板方案 A PCB 工程 `docs/ProPrj_二级项目转接板_2026-12-25.epro2` 已改版待打板；旧板 v0.37 已开板（屏可用 SPI1 驱动，无 NRF24/ToF 接口）。参数默认值中速度/转向增益/转向差速限幅为 0，装车标定与实车整定待做。
 
 ## 四、目录结构
@@ -137,7 +137,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 | `screen.c` | 启动页、阻塞菜单（主菜单 6 项：开始运行/模式选择/速度参数/转向环参数/传感器数据/系统·保存；模式选择子页：遥控模式/定距跟随/返回）、演示运行页（10 Hz）；`screen_menu()` 返回 `AppMode`；屏幕失败 `Error_Handler()` |
 | `uart.c` | USART1 115200 8N1 中断 + 环形缓冲（TX 512 B）只发送；空间不足整帧丢弃 |
 | `vofa.c` | JustFloat 8 通道 @100 Hz（运行态发送）：CH0–CH3 `norm[0..3]`（0 左外·前后向、1 左中·左右向、2 右中·左右向、3 右外·前后向；元素占比 = norm[0]+norm[3]）、CH4 `err`、CH5 `gyro_z_dps`、CH6 元素、CH7 元素累计转角 |
-| `nrf24.c` | PRX（SPI3 7.5 MHz）：`nrf24_init()`/`data_ready()`/`read_payload()`/`flush_rx()`/`is_ready()`/`load_ack_payload()`；HAL 阻塞接口，仅主循环/菜单调用，不得进 TIM6 |
+| `nrf24.c` | PRX（SPI3 7.5 MHz）：`nrf24_init()`/`data_ready()`/`read_payload()`/`flush_rx()`/`is_ready()`/`load_ack_payload()`；SPI 为寄存器级有界轮询，先使能 SPI（SCK 拉低）再拉低 CSN、完成先拉高 CSN 再关 SPI，仅主循环/菜单调用，不得进 TIM6 |
 | `tof.c` + `vl53l3cx/` | I2C2 ToF（VL53L3CX ULD）：`tof_init()`/`tof_read()`/`tof_is_ready()`；HAL 阻塞接口，仅主循环调用，不得进 TIM6 |
 | `proto.c/.h` | 32 字节帧编解码 + CRC-16/CCITT-FALSE |
 | `tof_hold.c/.h` | 定距跟随位置环：`tof_hold_init()` 载入 `hold_*` 并复位；`tof_hold_update(valid, distance_mm, speed_mps)` 用位置式 PID `pid_pos_calc` 算车体速度目标（m/s） |
@@ -157,7 +157,7 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
   - 下行：status（bit0 TOF_VALID / bit1 STOPPED / bit2 REMOTE_ACTIVE / bit3 TOF_READY）、6–9 左 / 10–13 右 / 14–17 平均速度 float m/s、18–19 ToF 距离（无效 0xFFFF）、20 目标数、偏移 21 `mode`（与 `AppMode` 数值一致）。
   - NRF24：`RF_CH=76`、1 Mbps / 0 dBm、地址 "CAR01"（`{0x43,0x41,0x52,0x30,0x31}`）、32 B 静态负载、2 B CRC、自动应答 + `EN_ACK_PAY`；遥测走 `nrf24_load_ack_payload()`（延迟一帧约 20 ms）。锚点：`docs/遥控器方案.md` 第 5、9 节。
 - **遥控/定距跟随**：主循环每 10 ms `app_radio_retry()`/`app_radio_poll()`/`app_tof_poll()`；`nrf24_init()`、`tof_init()` 失败不阻塞（NRF24 每 1 s 重试；ToF 仅 HOLD 模式每 1 s 重试）；ToF 缓存仅在菜单与 REMOTE/HOLD 轮询（临界区写，>200 ms 判无效），进入 TRACK 清缓存、循迹期间不轮询（遥测 ToF 报无效）；HOLD 的 `app_hold_control_tick()` 用缓存距离与四轮平均速度调用 `tof_hold_update()`（位置式 PID `pid_pos_calc`；默认：目标 150 mm、死区 ±10 mm、kp 1.0、kd 0.2、限幅 0.30 m/s；死区内 0 并复位 PID，远→前进/近→后退，阻尼只减弱不反向），写入左右同速外部目标；ToF 未就绪/无目标零目标；`app_init` 与进入 HOLD 时调 `tof_hold_init()`。
-- **中断约束**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 内不推进——TIM6 内不得调用依赖 SysTick 超时的 HAL 阻塞接口。ADC 用有界自旋等 EOC/EOS、IMU 用有界自旋（`IMU963RA_SPI_SPIN_LIMIT`）；`nrf24.c`、`tof.c` 用 HAL 阻塞接口（超时 10 ms / 100 ms），只在主循环调用。中断回调统一在用户模块实现，`stm32h7xx_it.c` 保持生成状态。
+- **中断约束**：TIM6 抢占优先级 0 高于 SysTick 15，`HAL_GetTick()` 在 TIM6 内不推进——TIM6 内不得调用依赖 SysTick 超时的 HAL 阻塞接口。ADC 用有界自旋等 EOC/EOS、IMU 用有界自旋（`IMU963RA_SPI_SPIN_LIMIT`）；`nrf24.c` 为寄存器级有界轮询（`NRF24_SPI_SPIN_LIMIT`）但 API 仍仅主循环/菜单调用；`tof.c` 用 HAL 阻塞接口（I2C 超时 100 ms）与 `HAL_Delay`/`HAL_GetTick`，只在主循环调用。中断回调统一在用户模块实现，`stm32h7xx_it.c` 保持生成状态。
 - **参数**：菜单/Flash 只涉及 6 项（两速度 + 转向 KP/KP2/KD/KD2）；速度环全部参数、转向 `err_limit/out_limit/dead`、定距跟随 `hold_*`、元素阈值、电磁幅值阈值与失效拍数不进菜单/Flash，只改 `app_params.c` 的 `APP_DEFAULT_*`（字段/默认值/单位见 `docs/二级项目整体方案规划.md` 5.5）。Flash word 编程函数在 `.ramfunc`（AXI SRAM）；重新下载固件会擦除整个 128 KB Sector 0（含参数日志）。
 - **遥控器固件**（`remote-controller/code/`，细节见 `docs/遥控器方案.md` 第 6–8、12 节）：
   - 结构：8 个模块（`headline`/`oled_font`/`oled`/`key`/`joystick`/`proto`/`nrf24`/`app`）；主循环无中断、`HAL_GetTick` 时间片 10 ms（按键/摇杆/菜单/目标/外设重试/OLED 发 1 页）、20 ms（组帧 + NRF24 PTX 发送 + ACK 遥测解析，50 Hz）、100 ms（重建界面或菜单，10 Hz）；OLED 1024 B 页缓冲，5 行（y=0/13/26/39/52），ASCII 7×12 + 37 汉字 12×12（`tools/gen_font.py` 生成）。
@@ -178,15 +178,16 @@ remote-controller/          # 遥控器 CubeMX 工程（STM32F103C8T6，独立�
 9. **C 规范**：C99、`stdint.h` 固定宽度类型、禁止 `malloc`、命名小写下划线、项目代码（含工具脚本；CubeMX/HAL 生成代码除外）不使用三目运算符（详细规则见 `~/.claude/rules/c-embedded.md`，读写 .c/.h 时自动注入）。
 10. **git**：本地仓库无远程；提交信息 `<类型>: <中文描述>`，不写 AI 署名。
 11. **TIM6 中断内不能依赖 SysTick 超时**（见第七节「中断约束」）。
+12. **H7 HAL SPI 阻塞接口与 SCK 上拉**：`HAL_SPI_TransmitReceive()` 每次传输结束会关闭 SPI（`SPE=0`），而核心板 PC10 有 10 kΩ 板载上拉，空闲 SCK 被拉高；若先拉低 CSN 再由 HAL 使能/关闭 SPI，SCK 会在 CSN 为低期间多出边沿，NRF24 等按边沿移位的从机读回错位。`nrf24.c` 改用寄存器级 SPI 并严格按「使能 SPI（SCK 低）→ CSN 低 → 传输 → CSN 高 → 关 SPI」顺序（`imu963ra.c` 同为寄存器级有界轮询）。
 
 ## 九、待确认项
 
 详细清单见 `task_plan.md`「下一步」与 `docs/二级项目整体方案规划.md` 第 9 节；速查：
 
-1. **实车标定与整定**：速度/转向增益默认 0，按实车整定巡航/弯道速度与 m/s 域 PID/双 PD 增益；方向/左右表、线圈通道与朝向、`element_*`/`curve_err_*`/幅值阈值、`hold_*` 实车标定（阈值改 `app_params.c` 的 `APP_DEFAULT_*`）。
+1. **实车标定与整定**：速度/转向增益默认 0，按实车整定巡航/弯道速度与 m/s 域 PID/双 PD 增益；方向/左右表、线圈通道与朝向、`element_*`/`curve_err_*`/幅值阈值、`hold_*` 实车标定（阈值改 `app_params.c` 的 `APP_DEFAULT_*`）；ToF 裸模块约 +30 mm 固定偏移需装车后在 10–20 cm 重新标定并固化补偿。
 2. **编码器/机械核对**：GMR 500 线模块须 3.3V 兼容、PH2.0 6P 线序实测；手动转一圈核对 40818 计数与方向；MG310 用 25 mm 支架与 3 mm D 型轮毂，复核离地间隙与线圈高度。
-3. **新板与无线/ToF 实测**：方案 A 新板打板后按 `docs/软件配置方案.md` 第 6 节实测 NRF24 收发（含 ACK payload 遥测）与 ToF 距离（含 10/20/30 cm 标定），并联调三模式（模式请求、演示运行页、急停、定距跟随）。
-4. **遥控器**：摇杆符号与端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、按键丝印核对、OLED 方向核对、NRF24 PTX/PRX 与 ACK payload 实测、与车端整机联调。
+3. **新板与整机实测**：ToF / NRF24 单模块已桌面直连测试通过；方案 A 新板打板后按 `docs/软件配置方案.md` 第 6 节复核 J8 电平转换/5 V 供电与 J7 收发（含 ACK payload 遥测与遥控器 OLED 显示），测 ToF 10/20/30 cm 静态精度并固化偏移补偿（软件常量），并联调三模式（模式请求、演示运行页、急停、定距跟随）。
+4. **遥控器**：摇杆符号与端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、按键丝印核对、OLED 方向核对、菜单/模式请求实机验证、与车端整机联调（控制帧收发已桌面验证，遥控器须烧协议 v2 固件）。
 5. **外部待定**：3S 电池采购规格、电磁线圈来源（自绕/成品）、课程任务书口径（见 `docs/任务书缺口清单.md` 第 5 节）。
 
 **已确认范围（不改口径）**：菜单/IDLE 使用屏幕与按键；循迹运行期关屏且不接受遥控器命令（无软退出）；串口只调试发送；遥控/定距跟随运行期屏幕点亮显示运行页、不消费按键；速度环/转向限幅/`hold_*`/元素阈值/幅值阈值不进菜单；坡道识别与处理、自动停车、接近开关驱动延后；ToF 仅用于定距跟随与演示页/遥测显示，不参与循迹。

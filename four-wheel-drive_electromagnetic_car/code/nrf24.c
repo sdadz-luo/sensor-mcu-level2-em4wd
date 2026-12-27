@@ -1,7 +1,7 @@
 /**
   * @file    nrf24.c
   * @brief   NRF24L01+ 遥控接收驱动（SPI3：PC10/PC11/PC12，7.5 MHz；CSN=PA15、CE=PB0）
-  *          HAL 阻塞收发依赖 SysTick 超时，只在主循环调用，不得在 TIM6 中断内调用
+  *          SPI 传输用寄存器级轮询实现并严格控制 CSN/SCK 顺序，只在主循环调用
   * @author  sdadz-luo
   */
 
@@ -13,8 +13,8 @@
 #define NRF24_CE_PORT  GPIOB
 #define NRF24_CE_PIN   GPIO_PIN_0
 
-/* 单帧最长 1+32 字节，@7.5 MHz 约 44 µs；10 ms 超时覆盖异常 */
-#define NRF24_SPI_TIMEOUT_MS 10U
+/* 单帧最长 1+32 字节，@7.5 MHz 约 44 µs；寄存器级轮询等待上限覆盖异常 */
+#define NRF24_SPI_SPIN_LIMIT 200000UL
 
 /* 上电复位与退出 Power Down 时序（NRF24L01+ 手册：tPOR 10.3 ms、Tpd2stby ≤1.5 ms） */
 #define NRF24_POWER_ON_DELAY_MS 50U
@@ -56,11 +56,75 @@
 static const uint8_t s_nrf24_address[NRF24_ADDRESS_WIDTH] = NRF24_RX_ADDRESS;
 static bool s_nrf24_ready = false;
 
-/* SPI3 单帧全双工收发（CSN 由调用方控制）；超时返回 false */
+/* 有界自旋等待 SPI3 状态标志 */
+static bool nrf24_spi_wait_flag(uint32_t flag)
+{
+    uint32_t guard = NRF24_SPI_SPIN_LIMIT;
+
+    while ((hspi3.Instance->SR & flag) == 0U)
+    {
+        if (--guard == 0U)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* SPI3 单帧全双工收发（7.5 MHz，Mode 0）：内部管理 CSN 与 SPI 使能顺序。
+   核心板 PC10 有 10 kΩ 上拉，SPI 关闭时 SCK 会被拉高；若在 CSN 已低时使能/关闭 SPI，
+   SCK 会在 CSN 低期间多出边沿，导致 NRF24 移位错位。这里先使能 SPI（SCK 已被驱动为低）
+   再拉低 CSN，传输完成先拉高 CSN 再关闭 SPI */
 static bool nrf24_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t length)
 {
-    return HAL_SPI_TransmitReceive(&hspi3, (uint8_t *)tx, rx, length,
-                                   NRF24_SPI_TIMEOUT_MS) == HAL_OK;
+    uint16_t index = 0U;
+    bool ok = true;
+
+    __HAL_SPI_DISABLE(&hspi3);
+    MODIFY_REG(hspi3.Instance->CR2, SPI_CR2_TSIZE, length);
+    __HAL_SPI_ENABLE(&hspi3);
+    __NOP();
+    __NOP();
+    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_RESET);
+    SET_BIT(hspi3.Instance->CR1, SPI_CR1_CSTART);
+
+    while (index < length)
+    {
+        if (!nrf24_spi_wait_flag(SPI_FLAG_TXP))
+        {
+            ok = false;
+            break;
+        }
+        *((__IO uint8_t *)&hspi3.Instance->TXDR) = tx[index];
+
+        if (!nrf24_spi_wait_flag(SPI_FLAG_RXP))
+        {
+            ok = false;
+            break;
+        }
+        rx[index] = *((__IO uint8_t *)&hspi3.Instance->RXDR);
+        index++;
+    }
+
+    if (ok && !nrf24_spi_wait_flag(SPI_FLAG_EOT))
+    {
+        ok = false;
+    }
+    if (ok && ((hspi3.Instance->SR &
+                (SPI_FLAG_UDR | SPI_FLAG_OVR | SPI_FLAG_MODF | SPI_FLAG_FRE)) != 0U))
+    {
+        ok = false;
+    }
+
+    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_SET);
+    __HAL_SPI_CLEAR_EOTFLAG(&hspi3);
+    __HAL_SPI_CLEAR_TXTFFLAG(&hspi3);
+    __HAL_SPI_CLEAR_UDRFLAG(&hspi3);
+    __HAL_SPI_CLEAR_OVRFLAG(&hspi3);
+    __HAL_SPI_CLEAR_MODFFLAG(&hspi3);
+    __HAL_SPI_CLEAR_FREFLAG(&hspi3);
+    __HAL_SPI_DISABLE(&hspi3);
+    return ok;
 }
 
 /* 帧格式：命令字节 + length 个数据字节；tx_data 为 NULL 时发 NOP 以产生读时钟，
@@ -86,9 +150,7 @@ static bool nrf24_execute(uint8_t command, const uint8_t *tx_data,
         }
     }
 
-    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_RESET);
     ok = nrf24_spi_transfer(tx, rx, (uint16_t)(1U + length));
-    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_SET);
 
     if (ok && (rx_data != NULL))
     {
@@ -122,9 +184,7 @@ static bool nrf24_read_status(uint8_t *status)
     uint8_t rx = 0U;
     bool ok;
 
-    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_RESET);
     ok = nrf24_spi_transfer(&tx, &rx, 1U);
-    HAL_GPIO_WritePin(NRF24_CSN_PORT, NRF24_CSN_PIN, GPIO_PIN_SET);
 
     if (ok) *status = rx;
     return ok;

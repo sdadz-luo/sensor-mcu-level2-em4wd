@@ -9,7 +9,7 @@
 ## 完成判据
 
 - `.ioc` 与生成代码一致，时钟树合法（SYSCLK 480 MHz、ADC 40 MHz、SPI123 60 MHz ≤200 MHz），无红色告警
-- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-27：车端 Code=78068 B、RO=1280 B、RW=60 B、ZI=16416 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
+- 车端与遥控器端 Keil 编译 0 Error / 0 Warning（2026-12-27：车端 Code=77332 B、RO=1272 B、RW=60 B、ZI=16416 B；遥控器 Code=32548 B、RO=4652 B、RW=12 B、ZI=3076 B）
 - 项目文档只保留当前有效口径，无旧值、无历史记录残留
 - 项目根目录三文件（`task_plan.md` / `findings.md` / `progress.md`）齐全并在阶段结束时更新
 
@@ -27,16 +27,17 @@
 | 2026-12-24 | 移除堵转判断、消除三目运算、PWM 改整型；新建遥控器工程（`remote-controller/`），功能与上下行协议定稿，文档合并整理；遥控器端首版固件（8 模块、协议与主机测试、OLED 字库脚本、clangd、构建与文档同步）（64–72） | **Status:** complete |
 | 2026-12-25 | 遥控器按键调整（K5/K6 上限）与 SWD 1 MHz 实测；失联显示分离；摇杆端点标定与极坐标混控；车端三模式状态机、`proto`、`tof_hold`、ACK payload 遥测、菜单「模式选择」与演示页；遥控器多层菜单与模式请求；两端主机测试与构建；主板 PCB 工程检查与电磁调理改 OPM4A V3.3 模块（73–81） | **Status:** complete |
 | 2026-12-26 | 参数集中到 `app_params.c` 的 `APP_DEFAULT_*`；元素识别扩展与串口仅调试输出；协议 v2 遥测速度 float m/s；三模式共用统一目标斜坡与速度环；线圈方案 C（左右向循迹 + 前后向元素）；循迹期间停止轮询 ToF 并同步文档（82 及后续提交）；文档全面去重精简（CLAUDE/README/docs/三文件）；速度环输出限幅改占空比比例 0.85（PID 输出乘 PWM 周期转 CCR）；位置式 PID 回迁 `pid.c`，定距跟随位置环改用 `pid_pos_calc` | **Status:** complete |
-| — | 硬件到货后按 `docs/软件配置方案.md` 第 6 节逐项实测并回填（owner：用户；前置：主板制板与模块到货） | **Status:** pending |
+| 2026-12-27 | ToF / NRF24 模块桌面直连测试（临时串口测试程序，测后已删除）；ToF 多目标/固定偏移分析与 offset 校准验证；NRF24 HAL SPI 时序根因定位与 `nrf24.c` 寄存器级 SPI 修复；遥控器协议 v2 重烧验证；恢复正常模式全量构建 0 Error / 0 Warning；文档与三文件同步 | **Status:** complete |
+| — | 主板/整机到货后按 `docs/软件配置方案.md` 第 6 节完成整机实测与回填（ToF/NRF24 单模块桌面直连测试已于 2026-12-27 完成；前置：主板制板、整机装车） | **Status:** pending |
 | — | 装车标定与实车整定（方向/左右/线圈极性表、速度环与转向双PD 增益、元素阈值、`hold_*`） | **Status:** pending |
 
 ## 下一步
 
-1. **实车标定与整定**：MG310P20 GMR 500 线 + 65 mm 轮 + 3S + 真实速度 m/s 已写入固件（Flash version=4；速度/转向增益默认 0）。按实车标定巡航/弯道速度、m/s 域 PID/双PD 增益、定距跟随 `hold_*`（默认目标 150 mm、死区 ±10 mm、kp 1.0、kd 0.2、限幅 0.30 m/s）、方向/左右表、线圈极性；核对 1 计数/5 ms ≈ 0.0010006 m/s 与 40818 计数/车轮转；装车前核对 GMR 3.3V 电平/PH2.0 线序与 25 mm 支架 3 mm 轴轮毂。阈值/增益不进菜单/Flash 的项改 `app_params.c` 的 `APP_DEFAULT_*`。
-2. **整机实测**：主板、TB6612 四路版、OPM4A V3.3 模块等到货后按 `docs/软件配置方案.md` 第 6 节逐项实测（核心板桌面已完成 USART1、IMU963RA、IPS200PRO INT→PB4、encoder 单 FL 接口轮流 4 个编码器）；方案 A 新板打板后补测 NRF24 收发（含 ACK payload 遥测）与 ToF 测距（含 10/20/30 cm 标定），并联调三模式（模式请求、演示运行页、急停、定距跟随）。
+1. **实车标定与整定**：MG310P20 GMR 500 线 + 65 mm 轮 + 3S + 真实速度 m/s 已写入固件（Flash version=4；速度/转向增益默认 0）。按实车标定巡航/弯道速度、m/s 域 PID/双PD 增益、定距跟随 `hold_*`（默认目标 150 mm、死区 ±10 mm、kp 1.0、kd 0.2、限幅 0.30 m/s）、方向/左右表、线圈极性；核对 1 计数/5 ms ≈ 0.0010006 m/s 与 40818 计数/车轮转；装车前核对 GMR 3.3V 电平/PH2.0 线序与 25 mm 支架 3 mm 轴轮毂；ToF 裸模块约 +30 mm 固定偏移在装车 10–20 cm 处重新标定并固化软件固定偏移补偿。阈值/增益不进菜单/Flash 的项改 `app_params.c` 的 `APP_DEFAULT_*`。
+2. **整机实测**：核心板桌面已完成 USART1、IMU963RA、IPS200PRO INT→PB4、encoder 单 FL 接口轮流 4 个编码器与 ToF/NRF24 单模块直连测试（2026-12-27：ToF 初始化/测距正常、约 +30 mm 固定偏移待补偿；NRF24 与遥控器 50 Hz 控制帧收发正常，遥控器须烧协议 v2 固件）。主板、TB6612 四路版、OPM4A V3.3 模块等到货后按 `docs/软件配置方案.md` 第 6 节逐项实测；方案 A 新板打板后复核 J8 电平转换/5 V 供电、J7 收发与 ACK payload 遥测、ToF 10/20/30 cm 静态精度与偏移补偿，并联调三模式（模式请求、演示运行页、急停、定距跟随）。
 3. **课程任务书口径**：PCB 提交范围、自绕线圈、拓展模块选题待与用户确认后改文档（见 `docs/任务书缺口清单.md` 第 5 节）。
 4. 修改 `.uvprojx` 的宏或 include 路径后重跑 `keil-clangd-setup` 更新 `.clangd` / `compile_flags.txt`。
-5. **遥控器剩余工作**：摇杆符号与每轴端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、OLED 方向核对、按键丝印核对、多层菜单按键与模式请求实机验证、NRF24 PTX 收发与 ACK payload 实测、与车端整机联调（PB11/PB12 输出速度可选改 High）。
+5. **遥控器剩余工作**：摇杆符号与每轴端点标定（`JOYSTICK_SIGN_*`、`JOYSTICK_*_RAW_MIN/MAX`）、OLED 方向核对、按键丝印核对、多层菜单按键与模式请求实机验证、ACK payload 遥测显示与车端整机联调（控制帧收发已桌面验证，遥控器须烧 v2 固件；PB11/PB12 输出速度可选改 High）。
 
 ## 错误表
 
@@ -49,3 +50,7 @@
 | 2026-12-16 | TIM1 OC Preload 在 CubeMX 找不到开关 | H7 HAL `TIM_OC_InitTypeDef` 无 OCPreload 字段 | 驱动代码调用 `__HAL_TIM_ENABLE_OCxPRELOAD` |
 | 2026-12-17 | `key.c` 展开 `KEY_GPIO_READ(key_pins[i])` 报 `'key_pin_t' has no member named 'key_pins'` | 宏形参名 `pin` 与结构体成员 `.pin` 同名，实参文本替换了成员名 | 改 `static inline key_gpio_read()` 函数，宏只做转发 |
 | 2026-12-24 | 遥控器工程初版：按键输入浮空、CSN 初始 Low、I2C1 仅 100 kHz、DMA1_Channel1 中断开启 | CubeMX 默认 GPIO_Input 无上下拉、GPIO_Output 初始 Low、I2C 默认 100 kHz、ADC DMA 默认使能中断 | 在 CubeMX 设 12 键与 IRQ 上拉、PB12 初始 High（PB11 保持 Low）、I2C1 Fast 400 kHz、关闭 DMA1_Channel1 中断并重新生成，复查通过 |
+| 2026-12-27 | ToF 测距抖动/偶发跳到约 1 m | 目标未铺满 25° 视场导致多目标（cnt=2/3），`tof_read()` 取最近有效目标在近目标无效时落到背景 | 测试程序打印各目标原始 distance/status；换铺满视场的静态白卡后单目标数据平滑 |
+| 2026-12-27 | ToF 5/10/15 cm 读数均偏大约 30 mm | 裸模块未做 offset 校准（手册精度以 10 cm 处 offset 校准为前提） | 用 `VL53L3CX_OffsetCalibration` 校准验证可行；正式固件待装车标定后以软件固定偏移补偿 |
+| 2026-12-27 | NRF24 `nrf24_init()` 失败，RF_CH 回读 0x06、STATUS 0x1C | 核心板 PC10 10 kΩ 上拉 + HAL 阻塞 SPI 每次结束关闭 SPE，CSN 为低时 SCK 多边沿导致 NRF24 移位错位；降速无效、bitbang 正常 | `nrf24.c` 改寄存器级 SPI，严格按使能 SPI（SCK 低）→ CSN 低 → 传输 → CSN 高 → 关 SPI；恢复正常 |
+| 2026-12-27 | 收到遥控帧但判 `BAD frame`（version=0x01） | 遥控器板烧的是协议 v1 固件，车端为 v2 | 重烧仓库 `remote-controller`（v2）后正常解析 |

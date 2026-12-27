@@ -66,3 +66,12 @@
 - 速度环输出限幅改占空比比例：`APP_DEFAULT_SPEED_OUT_LIMIT` 12750.0f → 0.85f；速度 PID 输出量纲改占空比比例，`ctrl_drive_wheels()` 乘 `MOTOR_PWM_PERIOD`（15000）转 CCR（`motor.h` 新增；驱动硬限幅 `MOTOR_PWM_MAX` 12750 保留）；文档同步。
 - 位置式 PID 回迁 `pid.c`（`pid_pos_t` + `pid_pos_init/reset/calc(err, d_measure)`，带 `kd2` 测量值微分与抗饱和）；`tof_hold.c` 改用 `pid_pos_calc` 并新增 `tof_hold_init()`（`app_init` 与进入 HOLD 时重载 `hold_*` 并复位）；主机 gcc 对旧实现逐点等价测试与位置式 PID 单项测试 ALL PASS；Keil 0 Error / 0 Warning（Code=77732 B）；文档同步。
 - 线圈方案 C 朝向按实物更正（用户确认）：外侧 CH0/CH3 为前后向（±65 mm）做元素、中间 CH1/CH2 为左右向（±22 mm）做循迹；`em_track.h/.c` 通道宏与注释、`app.c` VOFA 通道说明、`ctrl.c` 单调区注释、`docs/`（电磁检测、整体方案、主板、调理板、任务书缺口清单、线圈安装图 SVG）、`CLAUDE.md`、`findings.md` 同步；记录中间循迹对 ±22 mm 单调区约 ±7.8 cm、最大 |err|≈0.28（待实车重标阈值与转向增益）；Keil 构建 0 Error / 0 Warning。
+
+## 2026-12-27
+
+- 硬件模块桌面直连测试（核心板，不接主板）：
+  - ToF（JH-dT2510-I2C，VL53L3CX）：新增 `code/tof_test.c/.h` 串口测试模式（115200，打印各目标原始 distance/status、最近有效距离、5 帧滑动平均，支持 `TOF_TEST_CAL_MM` 上电 offset 校准），`tof.h` 的 `TofResult` 增加原始目标字段，`tof.c` 增加 `tof_offset_calibrate()`；实测初始化/测距正常，多目标/单目标输出正常；5/10/15 cm 固定偏大约 +30 mm，`VL53L3CX_OffsetCalibration(140 mm)` 校准流程验证可行（结果写器件当前配置，XSHUT 复位/掉电丢失，正式补偿待装车重标）。
+  - NRF24L01+ 接收（SPI3：PC10/PC11/PC12、CSN=PA15、CE=PB0，模块 3.3 V 供电、TF 卡座不插卡）：新增 `code/nrf24_test.c/.h` 测试模式（解析打印遥控器上行控制帧、非法帧 HEX、回 ACK 遥测 mode=IDLE）；原 HAL SPI 阻塞接口初始化失败（RF_CH=0x06、STATUS=0x1C），定位为 PC10 板载 10 kΩ 上拉 + HAL 每次传输关闭 SPI 导致 CSN 低期间 SCK 多边沿移位错位；`nrf24.c` 改寄存器级 SPI（使能 SPI→CSN 低→传输→CSN 高→关 SPI）后正常；遥控器板重烧协议 v2 固件后 50 Hz 控制帧正常解析；Software SPI 诊断代码已清理。
+- 测试模式开关 `TOF_TEST_ENABLE`/`NRF24_TEST_ENABLE` 恢复为 0，`TOF_TEST_CAL_MM` 恢复 0；车端全量重建 0 Error / 0 Warning（Code=77372 B、RO=1272 B、RW=60 B、ZI=16416 B；ROM ≈76.9 KB / 128 KB，占 112 KB IROM 68.6%；RAM ≈16.1 KB）。
+- 文档同步：`CLAUDE.md`、`README.md`、`docs/软件配置方案.md`、`docs/二级项目整体方案规划.md`、`docs/遥控器方案.md`、`task_plan.md`、`findings.md`；确认 `D:\下载` 商家资料中 TTL 转 NRF24 模块与 STC15 例程为另一套产品，参数不兼容，不照搬。
+- 按用户要求删除临时测试代码：移除 `code/tof_test.c/.h`、`code/nrf24_test.c/.h`、`app.c` 测试模式分支、`headline.h` 对应 include、Keil 工程文件条目，以及 `tof.c/.h` 中测试专用接口（`TofResult` 原始目标字段、`tof_offset_calibrate()`）；保留 `nrf24.c` 寄存器级 SPI 修复。全量重建 0 Error / 0 Warning（Code=77332 B、RO=1272 B、RW=60 B、ZI=16416 B；ROM ≈76.8 KB / 128 KB，占 112 KB IROM 68.6%；RAM ≈16.1 KB）。
