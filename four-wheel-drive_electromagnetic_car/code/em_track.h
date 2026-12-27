@@ -67,7 +67,8 @@ bool em_track_get_raw(uint16_t raw[EM_TRACK_CH_COUNT]);
 float em_track_get_error(void);
 
 /* 最近一拍是否可信：采样链路完整且幅值判据有效（阈值取自 g_app_params，默认值在 app_params.c；
-   低幅值丢线/饱和削顶判无效，失效时横偏为 0，控制层据此降级） */
+   低幅值丢线/饱和削顶判无效，失效时横偏为 0；供屏幕传感器页显示，控制层按 sum < em_sum_min
+   连续拍数停车，不使用饱和判据） */
 bool em_track_is_valid(void);
 
 /* 拷贝最近一拍的特征快照（主循环/控制中断调用，内部短临界区）；采样链路无完整数据返回 false */

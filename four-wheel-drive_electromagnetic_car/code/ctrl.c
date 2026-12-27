@@ -35,8 +35,8 @@ static const uint8_t s_wheel_side[CTRL_WHEEL_COUNT] = {
    直道 ⇄ 普通弯道按 |err| 迟滞分级，直角弯不做特殊处理；
    圆环按常见多阶段方案：首个单侧口信号仅记录切点/首口（不改速度、不转向），
    行驶过入环臂距离后再遇第二个单侧口才判实际入环；入环按 element_side 锁存方向，
-   入环前段强加权、环内同向加权、出环反向加权（对 CH1/CH2 归一化电感值加权）；
-   出环可由出环口信号或累计转角+误差回落触发，反向加权持续一段里程后回直道 */
+   仅入环前段对转向侧 CH1/CH2 归一化电感值加权，环内与出环按普通双 PD（不加权）；
+   出环可由出环口信号或累计转角+误差回落触发，保持一段里程后回直道 */
 #define CTRL_STEER_TICK_S 0.01f /* 转向/元素环周期 10 ms，用于转角积分 */
 
 /* ---- 陀螺轴 ---- */
@@ -84,8 +84,8 @@ static float s_round_mark_dist_m;       /* 首口记录时的里程 */
 static float s_round_entry_dist_m;      /* 入环时的里程 */
 static float s_round_exit_dist_m;       /* 出环触发时的里程 */
 static bool s_mouth_active;             /* 当前单侧口信号是否已确认激活（边沿检测用） */
-static uint16_t s_em_invalid_cnt; /* 电磁连续无效拍数 */
-static bool s_fail_safe; /* 电磁持续失效降速（基础目标 0） */
+static uint16_t s_em_invalid_cnt; /* 电磁四路无信号连续拍数 */
+static bool s_fail_safe; /* 电磁连续无信号停车（基础目标 0） */
 
 /* 按物理加速度步进单侧目标：支持正负目标（倒退/过零换向）——
    沿当前运动方向加速用起步/运行加速档，减速、过零换向用减速档，到位钳住不超调 */
@@ -131,7 +131,7 @@ static void ctrl_set_base_goal(float left_mps, float right_mps)
     s_axis_right.goal_mps = right_mps;
 }
 
-/* 按元素/失效标志设基础目标：直道巡航、弯道/圆环用弯道速度，失效降速为 0 */
+/* 按元素/停车标志设基础目标：直道巡航、弯道/圆环用弯道速度，无信号停车为 0 */
 static void ctrl_apply_element_speed(void)
 {
     float base_mps = 0.0f;
@@ -358,7 +358,6 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
                 else s_element_turn_dir = 0;
                 s_round_entry_dist_m = s_trip_m;
                 s_curve_confirm_cnt = 0U;
-                ctrl_apply_element_speed();
             }
             break;
 
@@ -411,7 +410,6 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
                 s_element_angle_deg = 0.0f;
                 s_element_turn_dir = 0;
                 s_curve_confirm_cnt = 0U;
-                ctrl_apply_element_speed();
             }
             break;
 
@@ -432,7 +430,6 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
                 {
                     s_element = TRACK_CURVE;
                     s_curve_confirm_cnt = 0U;
-                    ctrl_apply_element_speed();
                 }
             }
             else
@@ -449,7 +446,6 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
                 {
                     s_element = TRACK_STRAIGHT;
                     s_curve_confirm_cnt = 0U;
-                    ctrl_apply_element_speed();
                 }
             }
             else
@@ -460,9 +456,11 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
         else
         {
             s_element = TRACK_STRAIGHT;
-            ctrl_apply_element_speed();
         }
     }
+
+    /* 元素判断全部完成后再按当前元素写基础目标速度 */
+    ctrl_apply_element_speed();
 }
 
 void ctrl_init(void)
@@ -544,82 +542,65 @@ static void ctrl_update_steer_debug(float err, float gyro_z_dps, float steer_mps
 
 void ctrl_steer_update(void)
 {
-    float gyro_z_dps = 0.0f;
+    float gyro_dps[3] = {0};
+    float acc_g[3];
     float err;
     float steer_calc_mps;
     EmTrackFeatures em;
-    float acc_g[3];
-    float gyro_dps[3];
+    float gyro_z_dps;
+    bool em_lost;
 
     ctrl_trip_update(); /* 10 ms 累计里程，供圆环口距/入出环距离判定 */
 
     /* 双PD 增益/限幅/死区已在 ctrl_init() 从 g_app_params 载入，运行期不变；输出为 m/s */
-    /* IMU 未就绪或读失败按 0 角速度继续（双PD 退化为误差 PD），不阻塞转向环 */
-    if (imu963ra_read(acc_g, gyro_dps))
+    /* 陀螺 z 轴角速度；读失败时 gyro_dps 保持 0（双PD 退化为误差 PD），不阻塞转向环 */
+    imu963ra_read(acc_g, gyro_dps);
+    gyro_z_dps = gyro_dps[CTRL_GYRO_Z_AXIS];
+
+    em_track_get_features(&em);
+
+    /* 四路电磁总幅值低于门限（无信号）连续 500 ms 直接停车（基础目标 0） */
+    em_lost = (em.sum < g_app_params.em_sum_min);
+    if (em_lost)
     {
-        gyro_z_dps = gyro_dps[CTRL_GYRO_Z_AXIS];
+        if (s_em_invalid_cnt < g_app_params.em_invalid_stop_ticks) s_em_invalid_cnt++;
+        if (s_em_invalid_cnt >= g_app_params.em_invalid_stop_ticks) s_fail_safe = true;
+    }
+    else
+    {
+        s_em_invalid_cnt = 0U;
     }
 
-    /* 同一拍快照取横偏、元素对占比与有效性：采样链路不完整或幅值判据无效都按失效处理 */
-    if (!em_track_get_features(&em) || !em.signal_valid)
+    /* 连续无信号停车：不再转向，基础目标写 0；信号恢复后继续走元素状态机写回当前元素速度 */
+    if (s_fail_safe && em_lost)
     {
-        /* 横偏不可信：差速清零并复位双PD（避免恢复瞬间微分冲击），不把 0 当正常居中 */
         s_steer_diff_mps = 0.0f;
         pid_dual_reset(&s_steer_pid);
-        if (s_em_invalid_cnt < g_app_params.em_invalid_stop_ticks)
-        {
-            s_em_invalid_cnt++;
-            if (s_em_invalid_cnt >= g_app_params.em_invalid_stop_ticks)
-            {
-                s_fail_safe = true;
-                ctrl_apply_element_speed();
-            }
-        }
+        ctrl_apply_element_speed();
         ctrl_update_steer_debug(0.0f, gyro_z_dps, 0.0f);
         return;
     }
-
-    /* 采样恢复：清失效计数；若曾进入失效降速则恢复当前元素速度（步长限速回升） */
-    s_em_invalid_cnt = 0U;
-    if (s_fail_safe)
-    {
-        s_fail_safe = false;
-        ctrl_apply_element_speed();
-    }
+    s_fail_safe = false;
 
     err = em.error;
     ctrl_update_element(err, em.element_ratio, em.element_side, em.element_imbalance, gyro_z_dps);
 
     /* 左右向对 err 不反号（中间对 ±22 mm 单调区约 ±7.8 cm）：直角弯与普通段直接送双PD；
-       圆环按电感值加权（参考开源电磁方案）：入环阶段强加权、环内同向加权、出环阶段反侧加权，
-       对转向侧 CH1/CH2 归一化值乘权重后再算 err */
-    if ((s_element == TRACK_ROUNDABOUT) && (s_element_turn_dir != 0))
+       圆环仅入环阶段（累计转角 < roundabout_entry_angle_deg）对转向侧 CH1/CH2 归一化电感值
+       乘 element_entry_weight 后再算 err，环内与出环按普通弯道 err 送双PD */
+    if ((s_element == TRACK_ROUNDABOUT) && (s_element_turn_dir != 0) &&
+        (s_round_stage == ROUND_ENTERING))
     {
         float left = em.norm[EM_CH_TRACK_LEFT];
         float right = em.norm[EM_CH_TRACK_RIGHT];
-        float weight;
-        int8_t weighted_dir = s_element_turn_dir;
 
-        if (s_round_stage == ROUND_EXITING)
+        if (s_element_turn_dir > 0)
         {
-            weighted_dir = (int8_t)(-s_element_turn_dir);
-            weight = g_app_params.element_exit_weight;
-        }
-        else if (s_round_stage == ROUND_ENTERING)
-        {
-            weight = g_app_params.element_entry_weight;
+            left *= g_app_params.element_entry_weight;
         }
         else
         {
-            weight = g_app_params.element_ring_weight;
-        }
-        if (weighted_dir > 0)
-        {
-            left *= weight;
-        }
-        else
-        {
-            right *= weight;
+            right *= g_app_params.element_entry_weight;
         }
         if ((left + right) > 0.0f)
         {

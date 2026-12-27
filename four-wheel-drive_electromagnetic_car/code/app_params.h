@@ -62,17 +62,15 @@ typedef struct
     float element_imbalance_min;     /* 元素触发左右不平衡度下限 |CH0−CH3|/(CH0+CH3)：
                                         低于此值判双侧导线（十字，不触发），达到才作为单侧口信号 */
     float element_entry_weight;      /* 圆环入环阶段：转向侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
-    float element_ring_weight;       /* 圆环内阶段：转向侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
-    float element_exit_weight;       /* 圆环出环阶段：反侧 CH1/CH2 归一化电感值加权系数（1.0 不启用） */
     uint16_t element_confirm_ticks;  /* 元素信号/口连续确认拍数（10 ms/拍），用于口信号消抖与直弯切换 */
     float roundabout_entry_arm_dist_m;    /* 记录首口后至少行驶此距离，第二个单侧口信号才按入环处理 */
     float roundabout_entry_timeout_dist_m;/* 记录首口后超过此距离未出现第二个口，复位首口标记 */
-    float roundabout_entry_angle_deg;     /* 入环阶段强加权持续的累计转角（达到后切换环内加权） */
+    float roundabout_entry_angle_deg;     /* 入环阶段强加权持续的累计转角（达到后进入环内，不再加权） */
     float roundabout_exit_arm_dist_m;     /* 入环后至少行驶此距离，才接受出环口信号或角度出环 */
     float roundabout_exit_deg;            /* 累计转角达到此值且误差回落时出环（无出环口信号时兜底） */
     float roundabout_exit_hold_dist_m;    /* 出环反向加权持续的行驶距离，结束后回直道 */
     float element_angle_limit_deg;   /* 元素段累计转角限幅（deg） */
-    uint16_t em_invalid_stop_ticks;  /* 电磁连续无效拍数达到则基础目标降 0 */
+    uint16_t em_invalid_stop_ticks;  /* 电磁四路无信号（总幅值低于 em_sum_min）连续拍数达到则停车（基础目标 0） */
 } AppParams;
 
 extern AppParams g_app_params;

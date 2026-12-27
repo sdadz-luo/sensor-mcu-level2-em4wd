@@ -51,18 +51,16 @@
 #define APP_DEFAULT_ELEMENT_EXIT_RATIO     0.15f  /* 强信号消失门限（迟滞带） */
 #define APP_DEFAULT_ELEMENT_IMBALANCE_MIN  0.50f  /* 左右不平衡度下限 |CH0−CH3|/(CH0+CH3)：低于判双侧导线（十字，不触发） */
 #define APP_DEFAULT_ELEMENT_ENTRY_WEIGHT   1.80f  /* 入环阶段转向侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
-#define APP_DEFAULT_ELEMENT_RING_WEIGHT    1.30f  /* 圆环内转向侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
-#define APP_DEFAULT_ELEMENT_EXIT_WEIGHT    1.30f  /* 出环阶段反侧 CH1/CH2 归一化电感加权系数（1.0 不启用） */
 
 #define APP_DEFAULT_ELEMENT_CONFIRM_TICKS  5U     /* 口信号/直弯连续确认 5 拍 = 50 ms */
-#define APP_DEFAULT_ROUNDABOUT_ENTRY_ARM_DIST_M    0.35f  /* 首口后至少行驶 0.35 m 才接受第二口为入环 */
-#define APP_DEFAULT_ROUNDABOUT_ENTRY_TIMEOUT_DIST_M 1.20f /* 首口后超过 1.2 m 未入环则复位 */
-#define APP_DEFAULT_ROUNDABOUT_ENTRY_ANGLE_DEG     60.0f  /* 入环强加权持续累计转角（deg） */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_ARM_DIST_M    0.20f  /* 首口后至少行驶 0.20 m 才接受第二口为入环 */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_TIMEOUT_DIST_M 0.60f /* 首口后超过 0.60 m 未入环则复位 */
+#define APP_DEFAULT_ROUNDABOUT_ENTRY_ANGLE_DEG     60.0f  /* 入环强加权持续累计转角（deg，达到后进入环内不再加权） */
 #define APP_DEFAULT_ROUNDABOUT_EXIT_ARM_DIST_M     0.50f  /* 入环后至少行驶 0.5 m 才允许出环 */
 #define APP_DEFAULT_ROUNDABOUT_EXIT_DEG            330.0f /* 无出环口信号时累计转角接近一圈且误差回落 → 出环 */
 #define APP_DEFAULT_ROUNDABOUT_EXIT_HOLD_DIST_M    0.30f  /* 出环反向加权持续距离（m），结束后回直道 */
 #define APP_DEFAULT_ELEMENT_ANGLE_LIMIT_DEG 450.0f /* 累计转角限幅，防丢线空转/积分漂移 */
-#define APP_DEFAULT_EM_INVALID_STOP_TICKS  50U    /* 电磁连续无效 50 拍 = 500 ms → 基础目标 0 */
+#define APP_DEFAULT_EM_INVALID_STOP_TICKS  50U    /* 电磁四路无信号连续 50 拍 = 500 ms → 停车（基础目标 0） */
 
 /* ---- 内部 Flash 日志区：H750 仅一个 128 KB 扇区且运行期不能擦除，
         用末尾 16 KB（16 KB=512×32 B，不链接进固件）做只追加日志，初始全 0xFF ---- */
@@ -265,8 +263,6 @@ void app_params_restore_defaults(void)
     g_app_params.element_exit_ratio = APP_DEFAULT_ELEMENT_EXIT_RATIO;
     g_app_params.element_imbalance_min = APP_DEFAULT_ELEMENT_IMBALANCE_MIN;
     g_app_params.element_entry_weight = APP_DEFAULT_ELEMENT_ENTRY_WEIGHT;
-    g_app_params.element_ring_weight = APP_DEFAULT_ELEMENT_RING_WEIGHT;
-    g_app_params.element_exit_weight = APP_DEFAULT_ELEMENT_EXIT_WEIGHT;
     g_app_params.element_confirm_ticks = APP_DEFAULT_ELEMENT_CONFIRM_TICKS;
     g_app_params.roundabout_entry_arm_dist_m = APP_DEFAULT_ROUNDABOUT_ENTRY_ARM_DIST_M;
     g_app_params.roundabout_entry_timeout_dist_m = APP_DEFAULT_ROUNDABOUT_ENTRY_TIMEOUT_DIST_M;
