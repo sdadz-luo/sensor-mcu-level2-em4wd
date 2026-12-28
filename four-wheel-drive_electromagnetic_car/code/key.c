@@ -39,16 +39,29 @@ static const key_pin_t key_pins[KEY_COUNT] = {
 /* 按键状态与事件表（全局可见，供参数菜单读取按键状态；运行期不使用按键） */
 struct keys key[KEY_COUNT] = {0};
 
+/* 上次原始电平（初值 1=松开，上电首拍不会把未采样态当作按下）：两拍消抖用 */
+static uint8_t s_raw_last[KEY_COUNT] = {1U, 1U, 1U, 1U};
+
 /* 计时阈值换算为扫描周期数 */
 #define LONG_PRESS_CYCLES    ((uint16_t)(KEY_LONG_PRESS_MS / KEY_SCAN_PERIOD_MS))
 #define DOUBLE_WINDOW_CYCLES ((uint16_t)(KEY_DOUBLE_WINDOW_MS / KEY_SCAN_PERIOD_MS))
 
 void key_read(void)
 {
-    /* 读取所有按键电平 */
+    /* 读取所有按键电平：相邻两拍原始电平一致才更新稳定电平（10 ms 扫描 → 20 ms 消抖） */
     for (uint32_t i = 0U; i < KEY_COUNT; i++)
     {
-        key[i].key_sta = KEY_GPIO_READ(key_pins[i]);
+        uint8_t raw = 0U;
+
+        if (KEY_GPIO_READ(key_pins[i]))
+        {
+            raw = 1U;
+        }
+        if (raw == s_raw_last[i])
+        {
+            key[i].key_sta = (raw != 0U);
+        }
+        s_raw_last[i] = raw;
     }
 
     /* 逐键状态机处理 */

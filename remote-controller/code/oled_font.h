@@ -3,7 +3,7 @@
 
 /**
   * @file    oled_font.h
-  * @brief   OLED 点阵字库接口：ASCII 7x12 + 37 个汉字 12x12（点阵数据 oled_font.c）
+  * @brief   OLED 点阵字库接口：ASCII 7x12 + 39 个汉字 12x12（点阵数据 oled_font.c）
   * @author  sdadz-luo
   */
 
@@ -18,7 +18,7 @@
 #define OLED_FONT_ASCII_LAST   0x7EU /* 末个可显示 ASCII 字符（'~'） */
 #define OLED_FONT_ASCII_COUNT  (OLED_FONT_ASCII_LAST - OLED_FONT_ASCII_FIRST + 1U)
 
-#define OLED_FONT_CJK_COUNT    37U
+#define OLED_FONT_CJK_COUNT    39U
 
 /* 汉字字模表项：码点 + HEIGHT 行位图（每行 1 个 uint16_t，bit (WIDTH-1-x) 为第 x 列） */
 typedef struct

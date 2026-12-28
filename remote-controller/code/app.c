@@ -33,7 +33,7 @@
 
 /* 菜单各页条目数 */
 #define APP_MENU_MAIN_COUNT  3U /* 模式选择 / 速度上限 / 返回驾驶 */
-#define APP_MENU_MODE_COUNT  3U /* 遥控模式 / 定距跟随 / 返回 */
+#define APP_MENU_MODE_COUNT  4U /* 遥控模式 / 定距跟随 / 退出回菜单 / 返回 */
 #define APP_MENU_LIMIT_COUNT 2U /* 速度上限值（确认进入编辑） / 返回 */
 
 /* 界面页面：驾驶界面 + 多层菜单（主菜单 → 模式选择 / 速度上限） */
@@ -353,6 +353,11 @@ static void app_handle_keys(uint16_t pressed)
             {
                 app_request_mode(PROTO_MODE_REQ_HOLD, PROTO_MODE_HOLD);
             }
+            else if (s_menu_cursor == 2U)
+            {
+                /* 请求车端退出演示回菜单（车端遥测 mode 回报 IDLE 即完成） */
+                app_request_mode(PROTO_MODE_REQ_EXIT, PROTO_MODE_IDLE);
+            }
             else
             {
                 s_ui_page = APP_PAGE_MENU_MAIN;
@@ -602,7 +607,8 @@ static void app_render_menu(void)
         oled_draw_text(0U, 0U, "模式选择");
         app_menu_draw_item(0U, "遥控模式");
         app_menu_draw_item(1U, "定距跟随");
-        app_menu_draw_item(2U, "返回");
+        app_menu_draw_item(2U, "退出回菜单");
+        app_menu_draw_item(3U, "返回");
     }
     else if (s_ui_page == APP_PAGE_MENU_LIMIT)
     {

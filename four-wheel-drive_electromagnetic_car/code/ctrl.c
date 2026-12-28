@@ -263,12 +263,19 @@ static void ctrl_element_accumulate_angle(float gyro_z_dps)
     }
 }
 
-/* 单侧口信号判据：前后向对占比够大且左右不平衡（单侧导线）；
+/* 单侧口信号上升沿判据：前后向对占比够大且左右不平衡（单侧导线）；
    十字两侧导线都有信号（CH0≈CH3，不平衡度低）不触发 */
 static bool ctrl_element_triggered(float element_ratio, float element_imbalance)
 {
     if (element_ratio < g_app_params.element_enter_ratio) return false;
     return element_imbalance >= g_app_params.element_imbalance_min;
+}
+
+/* 口信号解除判据（迟滞带）：占比回落到 exit_ratio 以下或不再单侧后，才允许识别下一个口 */
+static bool ctrl_element_released(float element_ratio, float element_imbalance)
+{
+    if (element_ratio < g_app_params.element_exit_ratio) return true;
+    return element_imbalance < g_app_params.element_imbalance_min;
 }
 
 /* 10 ms 累计行驶里程（m）：四轮平均速度 × 控制周期 */
@@ -280,7 +287,7 @@ static void ctrl_trip_update(void)
     s_trip_m += speed * CTRL_STEER_TICK_S;
 }
 
-/* 单侧口信号边沿检测：信号连续确认后产生一次事件；信号消失连续确认后才允许识别下一个口 */
+/* 单侧口信号边沿检测：enter 判据连续确认后产生一次事件；release 判据连续确认后才允许识别下一个口 */
 static bool ctrl_mouth_event(float element_ratio, float element_imbalance)
 {
     bool strong = ctrl_element_triggered(element_ratio, element_imbalance);
@@ -302,7 +309,7 @@ static bool ctrl_mouth_event(float element_ratio, float element_imbalance)
             s_elem_confirm_cnt = 0U;
         }
     }
-    else if (!strong)
+    else if (ctrl_element_released(element_ratio, element_imbalance))
     {
         s_elem_confirm_cnt++;
         if (s_elem_confirm_cnt >= g_app_params.element_confirm_ticks)
@@ -323,9 +330,10 @@ static bool ctrl_mouth_event(float element_ratio, float element_imbalance)
    - 首口/切点：第一个单侧口信号只记录里程，不改变速度与转向；
    - 入环：首口后行驶 roundabout_entry_arm_dist_m 以上、且未超过 timeout 距离内出现第二个
      单侧口信号才判实际入环，进入 TRACK_ROUNDABOUT 并锁存方向；
-   - 环内：入环强加权持续到累计转角 roundabout_entry_angle_deg，之后环内加权；
-   - 出环：入环后行驶超过 exit_arm_dist 才接受出环口信号；无口信号时累计转角达到
-     roundabout_exit_deg 且 |err| 回落连续确认也触发；反向加权持续 exit_hold_dist 后回直道 */
+   - 环内：入环强加权（仅 ctrl_steer_update 中 ROUND_ENTERING 阶段生效）持续到累计转角
+     roundabout_entry_angle_deg，之后按普通双 PD；入环后行驶超过 exit_arm_dist 才接受出环口信号，
+     无口信号时累计转角达到 roundabout_exit_deg 且 |err| 回落连续确认也触发；
+   - 出环：不加权，持续 exit_hold_dist 后回直道 */
 static void ctrl_update_element(float err, float element_ratio, float element_side,
                                 float element_imbalance, float gyro_z_dps)
 {
@@ -344,11 +352,8 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
             break;
 
         case ROUND_WAIT_ENTRY:
-            if (dist_since_mark > g_app_params.roundabout_entry_timeout_dist_m)
-            {
-                s_round_stage = ROUND_IDLE;
-            }
-            else if (mouth_event && (dist_since_mark >= g_app_params.roundabout_entry_arm_dist_m))
+            if (mouth_event && (dist_since_mark >= g_app_params.roundabout_entry_arm_dist_m) &&
+                (dist_since_mark <= g_app_params.roundabout_entry_timeout_dist_m))
             {
                 s_round_stage = ROUND_ENTERING;
                 s_element = TRACK_ROUNDABOUT;
@@ -358,6 +363,10 @@ static void ctrl_update_element(float err, float element_ratio, float element_si
                 else s_element_turn_dir = 0;
                 s_round_entry_dist_m = s_trip_m;
                 s_curve_confirm_cnt = 0U;
+            }
+            else if (dist_since_mark > g_app_params.roundabout_entry_timeout_dist_m)
+            {
+                s_round_stage = ROUND_IDLE;
             }
             break;
 
