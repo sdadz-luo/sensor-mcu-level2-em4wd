@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 本项目是测控二级项目（传感器与单片机应用综合实践）的电磁循迹四驱小车固件工程，同仓含配套遥控器工程 `remote-controller/`。本文件面向 AI 协作者，只放速查与工程约束；细节以 `docs/` 为单一事实源，不在此重复。
 
@@ -39,7 +39,7 @@
 ## 四、目录结构
 
 ```text
-CLAUDE.md / README.md                      # AI 速查 / 新读者入口
+AGENTS.md / README.md                      # AI 速查 / 新读者入口
 task_plan.md / findings.md / progress.md   # 跨会话计划、调研结论、阶段进度
 docs/                                      # 项目文档（见第二节）
 ├── ProPrj_二级项目转接板_2026-12-25.epro2  # 主板 PCB 工程（嘉立创 EDA Pro；Board1=主板方案 A）

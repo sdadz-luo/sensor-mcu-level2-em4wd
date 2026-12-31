@@ -39,7 +39,7 @@
 docs/                                      # 方案文档与 PCB 工程（见"文档"）
 four-wheel-drive_electromagnetic_car/      # 车端 CubeMX 工程：Core/ 生成代码、code/ 用户模块、Drivers/ HAL、MDK-ARM/ Keil 工程
 remote-controller/                         # 遥控器 CubeMX 工程（结构同上；tools/gen_font.py 生成 OLED 字库）
-CLAUDE.md                                  # 面向 AI 协作者的速查：引脚、模块接口、工程约束与陷阱
+AGENTS.md                                  # 面向 AI 协作者的速查：引脚、模块接口、工程约束与陷阱
 task_plan.md / findings.md / progress.md   # 跨会话计划、调研结论与阶段进度
 ```
 
@@ -78,7 +78,7 @@ UV4.exe -b "remote-controller/MDK-ARM/remote-controller.uvprojx" -j0 -o "keil_bu
 ### 运行与调试
 
 1. 车端上电后显示启动页并进入参数菜单，用五向按键选"开始运行"发车（发车前有 1 s 延时）。
-2. 调试波形：USART1（115200 8N1，经烧录口透传）接 VOFA+ 的 JustFloat 协议，8 通道、每 100 ms 一帧，通道定义见 `CLAUDE.md` 第七节。
+2. 调试波形：USART1（115200 8N1，经烧录口透传）接 VOFA+ 的 JustFloat 协议，8 通道、每 100 ms 一帧，通道定义见 `AGENTS.md` 第七节。
 3. 修改外设配置：用 STM32CubeMX 6.17 打开 `.ioc` 并 GENERATE CODE，之后在 Keil 复查 MicroLIB、调试器、优化等级与 scatter 配置（会被 CubeMX 重置）。
 
 ## 文档
@@ -92,7 +92,7 @@ UV4.exe -b "remote-controller/MDK-ARM/remote-controller.uvprojx" -j0 -o "keil_bu
 | `docs/软件配置方案.md` | CubeMX 逐外设配置参数、生成后检查、硬件实测方法（第 6 节） |
 | `docs/遥控器方案.md` | 遥控器硬件、摇杆映射、多层菜单、无线参数与 32 字节上下行帧格式 |
 | `docs/任务书缺口清单.md` | 任务书要求与当前实现的缺口及补齐方向 |
-| `CLAUDE.md` | 引脚表、模块速查、跨模块约定、H7 工程陷阱 |
+| `AGENTS.md` | 引脚表、模块速查、跨模块约定、H7 工程陷阱 |
 
 ## 当前状态与待做
 

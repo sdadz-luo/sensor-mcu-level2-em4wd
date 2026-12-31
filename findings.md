@@ -15,7 +15,7 @@
 
 - **逐飞驱动参考**（只读，GBK）：`zf_device_ips200pro.c` SPI Mode 0、无 MISO；`zf_device_imu963ra.c` SPI Mode 0。来源：`D:\project\NXP\RT1064_Library-master\SeekFree_RT1064_Opensource_Library\libraries\zf_device\`。
 - **IPS200PRO 协议要点**：包头 8 字节 = command1、command2、CRC（关闭时为 0）、widget id、uint32 小端 length；复位时序低 5 ms / 高 20 ms；INT 为通讯就绪输出（高电平才可接收数据，本工程接 PB4，超时 300 ms）；读取类接口需 MISO（SPI1 1-LINE 无 MISO，不移植）；参考实现默认 GBK、16 号字，本工程设 UTF-8；`vsnprintf` 返回值已钳位并显式补零。来源：`zf_device_ips200pro.[ch]`。
-- **参考工程结构**（`D:\project\Self-balancing-bicycle--Cygnus\g431-drive\code`）：扁平 `code/`，`headline.h` 聚合 HAL + 标准库 + 全部模块头，各 `.c` 仅 include `"headline.h"`；`app.c/h` 提供 `app_init()` / `app_main()`；`isr.c` 集中 HAL 回调；`uart.c` 与 `vofa.c` 分层。来源：参考工程 CLAUDE.md、headline.h、uvprojx。
+- **参考工程结构**（`D:\project\Self-balancing-bicycle--Cygnus\g431-drive\code`）：扁平 `code/`，`headline.h` 聚合 HAL + 标准库 + 全部模块头，各 `.c` 仅 include `"headline.h"`；`app.c/h` 提供 `app_init()` / `app_main()`；`isr.c` 集中 HAL 回调；`uart.c` 与 `vofa.c` 分层。来源：参考工程 AGENTS.md、headline.h、uvprojx。
 - **USART1 与 VOFA**：115200 8N1 下 8 通道 JustFloat 36 B/帧 @100 Hz = 3.6 KB/s（31% 带宽）；用中断 + TX 512 B 环形缓冲，不用 DMA（需改 CubeMX 且缓冲需避 DTCM、做 D-Cache 维护）；发送方向只发 JustFloat 帧，不回显文本。来源：带宽核算与 HAL 约束。
 - **clangd**：`.clangd` / `compile_flags.txt` 由 `keil-clangd-setup` 从 `.uvprojx` 生成（Cortex-M7 + fpv5-d16 hard-float、3 宏、6 条 include 路径含 `code`），改宏或 include 路径后重跑；`headline.h` 每条 include 加 `// IWYU pragma: export`；两文件勿删。来源：keil-clangd-setup 执行结果。
 - **课程参考实现**：`龙哥开源/测控二级项目/报告/测控二级项目.pdf`（G431 + EG2132 + MPU6050，HAL）；线圈几何、谐振电容与调理电路参数取自其报告，示例图复制到 `docs/图片/参考实现_*.png`。

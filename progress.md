@@ -20,7 +20,7 @@
 - 移植 IPS200PRO 协议屏驱动：先写接口子集（阻塞 SPI 发送、8 字节小端头、PAGE/LABEL/TABLE/WAVEFORM 等），后补齐全部可移植写接口（METER/CLOCK/PROGRESS_BAR/CALENDAR/IMAGE/CONTAINER 等；CRC 默认关；UTF-8、16 号字；修正 `vsnprintf` 返回值越界）；`screen.c` 自检页。
 - USART1 + VOFA JustFloat：TX 512 B 环形缓冲 + `HAL_UART_Transmit_IT`，8 通道 @100 Hz 占约 31% 带宽；整帧空间不足丢弃；`CtrlDebug` 诊断快照；串口只发 JustFloat（当时含文本行 `stop`，后删除）。
 - 主板/调理方案多轮定案：电源改用 TB6612 模块 J3 的 5 V/3.3 V；主板精简接口章节；调理供电口径多次调整后拆分 `docs/调理板设计方案.md`；连接器定 XH2.54 6P、线圈直焊；补参考实现原理图示例；输入 RC 按 B1 口径；TB6612 直焊主板背面、IMU 改排母、按键加 RC 滤波；三份硬件方案 Word 由脚本导出（后改为按需运行 `md2docx.py`）。
-- 跨文档口径核对与同步；上述各阶段同步 `docs/`、`CLAUDE.md`、`README.md` 与三文件。
+- 跨文档口径核对与同步；上述各阶段同步 `docs/`、`AGENTS.md`、`README.md` 与三文件。
 
 ## 2026-12-18
 
@@ -62,10 +62,10 @@
 
 - 电磁线圈改方案 C（用户选定）：外侧左右向一对 CH0/CH3 循迹（`err=(CH0−CH3)/track_sum`）、内侧前后向一对 CH1/CH2 元素（`element_ratio=(CH1+CH2)/sum` 触发元素候选）；`em_track` 通道宏与特征、`ctrl` 元素状态机（元素占比迟滞 + 陀螺累计转角升格圆环/出环）、`app_params` 参数、安装图 `docs/图片/线圈安装图.svg` 同步；Keil 构建 0 Error / 0 Warning。
 - 后续提交（对应 git）：参数集中到 `app_params.c` 的 `APP_DEFAULT_*`；元素识别扩展与串口仅调试输出（删文本命令接收）；协议 v2 遥测速度字段改 float m/s（下行 `mode` 偏移改为 21、version 0x02）；三模式共用统一目标斜坡与速度环（`ctrl_speed_update()`/`ctrl_step_base()` 支持正负目标与过零换向）；循迹期间停止轮询 ToF 并清缓存（遥测 ToF 报无效）。
-- 文档全面去重精简（用户确认：去重+分档、三文件压缩保留、删版本行）：`CLAUDE.md` 退化为速查与指针（30.3k → 约 17k 字），`README.md` 去重（9.2k → 约 2.5k 字），`docs/` 七篇删版本状态行、删跨文档重复与超长行（整体方案、软件配置、主板、遥控器为重写主体），`task_plan.md` 阶段表合并为里程碑，`progress.md` 按日期合并，`findings.md` 去重并修正过时条目（构建基线、协议版本/偏移）。
+- 文档全面去重精简（用户确认：去重+分档、三文件压缩保留、删版本行）：`AGENTS.md` 退化为速查与指针（30.3k → 约 17k 字），`README.md` 去重（9.2k → 约 2.5k 字），`docs/` 七篇删版本状态行、删跨文档重复与超长行（整体方案、软件配置、主板、遥控器为重写主体），`task_plan.md` 阶段表合并为里程碑，`progress.md` 按日期合并，`findings.md` 去重并修正过时条目（构建基线、协议版本/偏移）。
 - 速度环输出限幅改占空比比例：`APP_DEFAULT_SPEED_OUT_LIMIT` 12750.0f → 0.85f；速度 PID 输出量纲改占空比比例，`ctrl_drive_wheels()` 乘 `MOTOR_PWM_PERIOD`（15000）转 CCR（`motor.h` 新增；驱动硬限幅 `MOTOR_PWM_MAX` 12750 保留）；文档同步。
 - 位置式 PID 回迁 `pid.c`（`pid_pos_t` + `pid_pos_init/reset/calc(err, d_measure)`，带 `kd2` 测量值微分与抗饱和）；`tof_hold.c` 改用 `pid_pos_calc` 并新增 `tof_hold_init()`（`app_init` 与进入 HOLD 时重载 `hold_*` 并复位）；主机 gcc 对旧实现逐点等价测试与位置式 PID 单项测试 ALL PASS；Keil 0 Error / 0 Warning（Code=77732 B）；文档同步。
-- 线圈方案 C 朝向按实物更正（用户确认）：外侧 CH0/CH3 为前后向（±65 mm）做元素、中间 CH1/CH2 为左右向（±22 mm）做循迹；`em_track.h/.c` 通道宏与注释、`app.c` VOFA 通道说明、`ctrl.c` 单调区注释、`docs/`（电磁检测、整体方案、主板、调理板、任务书缺口清单、线圈安装图 SVG）、`CLAUDE.md`、`findings.md` 同步；记录中间循迹对 ±22 mm 单调区约 ±7.8 cm、最大 |err|≈0.28（待实车重标阈值与转向增益）；Keil 构建 0 Error / 0 Warning。
+- 线圈方案 C 朝向按实物更正（用户确认）：外侧 CH0/CH3 为前后向（±65 mm）做元素、中间 CH1/CH2 为左右向（±22 mm）做循迹；`em_track.h/.c` 通道宏与注释、`app.c` VOFA 通道说明、`ctrl.c` 单调区注释、`docs/`（电磁检测、整体方案、主板、调理板、任务书缺口清单、线圈安装图 SVG）、`AGENTS.md`、`findings.md` 同步；记录中间循迹对 ±22 mm 单调区约 ±7.8 cm、最大 |err|≈0.28（待实车重标阈值与转向增益）；Keil 构建 0 Error / 0 Warning。
 
 ## 2026-12-27
 
@@ -73,5 +73,5 @@
   - ToF（JH-dT2510-I2C，VL53L3CX）：新增 `code/tof_test.c/.h` 串口测试模式（115200，打印各目标原始 distance/status、最近有效距离、5 帧滑动平均，支持 `TOF_TEST_CAL_MM` 上电 offset 校准），`tof.h` 的 `TofResult` 增加原始目标字段，`tof.c` 增加 `tof_offset_calibrate()`；实测初始化/测距正常，多目标/单目标输出正常；5/10/15 cm 固定偏大约 +30 mm，`VL53L3CX_OffsetCalibration(140 mm)` 校准流程验证可行（结果写器件当前配置，XSHUT 复位/掉电丢失，正式补偿待装车重标）。
   - NRF24L01+ 接收（SPI3：PC10/PC11/PC12、CSN=PA15、CE=PB0，模块 3.3 V 供电、TF 卡座不插卡）：新增 `code/nrf24_test.c/.h` 测试模式（解析打印遥控器上行控制帧、非法帧 HEX、回 ACK 遥测 mode=IDLE）；原 HAL SPI 阻塞接口初始化失败（RF_CH=0x06、STATUS=0x1C），定位为 PC10 板载 10 kΩ 上拉 + HAL 每次传输关闭 SPI 导致 CSN 低期间 SCK 多边沿移位错位；`nrf24.c` 改寄存器级 SPI（使能 SPI→CSN 低→传输→CSN 高→关 SPI）后正常；遥控器板重烧协议 v2 固件后 50 Hz 控制帧正常解析；Software SPI 诊断代码已清理。
 - 测试模式开关 `TOF_TEST_ENABLE`/`NRF24_TEST_ENABLE` 恢复为 0，`TOF_TEST_CAL_MM` 恢复 0；车端全量重建 0 Error / 0 Warning（Code=77372 B、RO=1272 B、RW=60 B、ZI=16416 B；ROM ≈76.9 KB / 128 KB，占 112 KB IROM 68.6%；RAM ≈16.1 KB）。
-- 文档同步：`CLAUDE.md`、`README.md`、`docs/软件配置方案.md`、`docs/二级项目整体方案规划.md`、`docs/遥控器方案.md`、`task_plan.md`、`findings.md`；确认 `D:\下载` 商家资料中 TTL 转 NRF24 模块与 STC15 例程为另一套产品，参数不兼容，不照搬。
+- 文档同步：`AGENTS.md`、`README.md`、`docs/软件配置方案.md`、`docs/二级项目整体方案规划.md`、`docs/遥控器方案.md`、`task_plan.md`、`findings.md`；确认 `D:\下载` 商家资料中 TTL 转 NRF24 模块与 STC15 例程为另一套产品，参数不兼容，不照搬。
 - 按用户要求删除临时测试代码：移除 `code/tof_test.c/.h`、`code/nrf24_test.c/.h`、`app.c` 测试模式分支、`headline.h` 对应 include、Keil 工程文件条目，以及 `tof.c/.h` 中测试专用接口（`TofResult` 原始目标字段、`tof_offset_calibrate()`）；保留 `nrf24.c` 寄存器级 SPI 修复。全量重建 0 Error / 0 Warning（Code=77332 B、RO=1272 B、RW=60 B、ZI=16416 B；ROM ≈76.8 KB / 128 KB，占 112 KB IROM 68.6%；RAM ≈16.1 KB）。
